@@ -1,4 +1,4 @@
-import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useIdle } from '@mantine/hooks';
@@ -10,6 +10,7 @@ import {
   IconLayoutSidebarRight,
   IconMaximize,
   IconMinimize,
+  IconPictureInPicture,
   IconPlus,
   IconReplace,
   IconSquareRoundedArrowUp,
@@ -34,16 +35,17 @@ import { useUiStore } from '../../store/ui';
 import { dl } from '../../theme';
 import { playChannel } from '../player/actions';
 import { holdFullscreen, isFullscreenKey, releaseFullscreen, setFullscreen, toggleFullscreen } from '../player/fullscreen';
-import { holdSession, releaseSession } from '../player/session';
+import { ACTIVE_PHASES, holdSession, releaseSession } from '../player/session';
+import { SaveCenterControls } from '../command/SaveCenterControls';
 import { layoutFor, nextStyle, stylesFor, type GridArea, type LayoutStyle } from './layout';
 import classes from './Multiview.module.css';
 
-const STYLE_ICON = { grid: IconLayoutGrid, featured: IconLayoutSidebarRight } as const;
+const STYLE_ICON = { grid: IconLayoutGrid, featured: IconLayoutSidebarRight, pip: IconPictureInPicture } as const;
 
 const EMPTY: MultiviewState = { tiles: [], audible: 0, maxTiles: 4, streamLimit: null };
 
 /** Multiview state from Rust: `multiview://state` pushes it, `multiview://tile` asks for a refetch. */
-function useMultiviewState() {
+export function useMultiviewState(): MultiviewState & { loaded: boolean } {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['multiview'], queryFn: () => invoke('get_multiview', {}) });
   useEffect(() => {
@@ -57,17 +59,18 @@ function useMultiviewState() {
       offs.forEach((u) => u());
     };
   }, [qc]);
-  return q.data ?? EMPTY;
+  return { ...(q.data ?? EMPTY), loaded: q.data != null };
 }
 
 /** States in which a tile's mpv surface has a picture worth showing; otherwise the canvas covers it. */
-const SHOWS_VIDEO = new Set(['Buffering', 'Playing', 'Paused']);
+export const SHOWS_VIDEO = new Set(['Buffering', 'Playing', 'Paused']);
 
 /**
  * The window is transparent so the native video surfaces under the webview show through. Anything
  * opaque in the webview covers them, so the canvas is one SVG path: the whole view minus a hole per
  * tile that has video (`data-hole`). Gaps, centred short rows and loading tiles get the canvas;
- * the desktop never shows through.
+ * the desktop never shows through. A hole inside another (the picture-in-picture mini player over the
+ * main tile) is left out: even-odd filling would paint it back in.
  */
 function useCanvasPath(rootRef: React.RefObject<HTMLDivElement | null>, layoutKey: string) {
   const [d, setD] = useState('');
@@ -77,8 +80,9 @@ function useCanvasPath(rootRef: React.RefObject<HTMLDivElement | null>, layoutKe
     const measure = () => {
       const r = root.getBoundingClientRect();
       let path = `M0 0H${r.width}V${r.height}H0Z`;
-      root.querySelectorAll<HTMLElement>('[data-hole]').forEach((el) => {
-        const b = el.getBoundingClientRect();
+      const holes = [...root.querySelectorAll<HTMLElement>('[data-hole]')].map((el) => el.getBoundingClientRect());
+      const inside = (a: DOMRect, b: DOMRect) => a !== b && a.left >= b.left && a.top >= b.top && a.right <= b.right && a.bottom <= b.bottom;
+      holes.filter((b) => !holes.some((o) => inside(b, o))).forEach((b) => {
         path += `M${b.left - r.left} ${b.top - r.top}h${b.width}v${b.height}h${-b.width}Z`;
       });
       setD(path);
@@ -90,6 +94,24 @@ function useCanvasPath(rootRef: React.RefObject<HTMLDivElement | null>, layoutKe
     return () => ro.disconnect();
   }, [rootRef, layoutKey]);
   return d;
+}
+
+/** The floating tile (picture-in-picture mini player): its grid position (-1 when none), the slot to
+ *  raise once it shows video, and its channel. */
+function floatingTile(areas: GridArea[], shown: number[], tiles: Map<number, MultiviewTile>) {
+  const position = areas.findIndex((a) => a.floating);
+  const slot = position >= 0 ? shown[position] : undefined;
+  const tile = slot != null ? tiles.get(slot) : undefined;
+  const shows = !!tile && tile.failure == null && SHOWS_VIDEO.has(tile.state);
+  return { position, raise: shows ? slot : undefined, channelId: tile ? tile.channelId : null };
+}
+
+/** Puts `slot`'s native video surface above the others while it is set; again when its channel changes. */
+function useRaiseSurface(slot: number | undefined, channelId: number | null) {
+  useEffect(() => {
+    if (slot == null) return;
+    void invoke('multiview_raise', { slot }).catch(() => undefined);
+  }, [slot, channelId]);
 }
 
 type PickerTab = 'favourites' | 'recent' | 'all';
@@ -196,6 +218,8 @@ interface TileProps {
   /** 0-based place in the reflowed grid; labels and the 1–9 keys use it. */
   position: number;
   area: GridArea;
+  /** A floating tile (picture-in-picture mini player) sits over this one's bottom-right corner. */
+  underFloat: boolean;
   tile: MultiviewTile | undefined;
   channel: Channel | undefined;
   focused: boolean;
@@ -219,7 +243,7 @@ interface TileProps {
 function Tile(p: TileProps) {
   const ref = useRef<HTMLDivElement | null>(null);
   // Slot 0 is the main player's surface; tiles position their own.
-  useVideoBounds(ref, !!p.tile && p.tile.failure == null, p.slot, `${p.area.gridColumn}|${p.area.gridRow}`);
+  useVideoBounds(ref, !!p.tile && p.tile.failure == null, p.slot, `${p.area.gridColumn}|${p.area.gridRow}|${p.area.floating ? 1 : 0}`);
   const failed = p.tile?.state === 'Failed';
   const loading = p.tile && ['Resolving', 'Connecting', 'Buffering'].includes(p.tile.state);
   const hole = !!p.tile && p.tile.failure == null && SHOWS_VIDEO.has(p.tile.state);
@@ -227,7 +251,9 @@ function Tile(p: TileProps) {
     <div
       ref={ref}
       className={classes.tile}
-      style={p.area}
+      style={{ gridColumn: p.area.gridColumn, gridRow: p.area.gridRow }}
+      data-floating={p.area.floating || undefined}
+      data-under-float={p.underFloat || undefined}
       data-active={p.focused || undefined}
       data-audible={(p.audible && !!p.tile) || undefined}
       data-empty={!p.tile || undefined}
@@ -288,7 +314,7 @@ function Tile(p: TileProps) {
           )}
           <div className={classes.actions}>
             {!p.audible && <DLIconButton label={t('multiview.listen')} icon={IconVolume} variant="overlay" size="md" onClick={p.onListen} />}
-            {p.slot !== 0 && <DLIconButton label={t('multiview.makeMain')} icon={IconSquareRoundedArrowUp} variant="overlay" size="md" onClick={p.onMakeMain} />}
+            {p.position !== 0 && <DLIconButton label={t('multiview.makeMain')} icon={IconSquareRoundedArrowUp} variant="overlay" size="md" onClick={p.onMakeMain} />}
             <DLIconButton label={t('multiview.fullScreen')} icon={IconArrowsMaximize} variant="overlay" size="md" onClick={p.onFullScreen} />
             <Popover opened={p.pickerOpen} onChange={p.onPickerChange} width={360} position="bottom" trapFocus withinPortal shadow="lg">
               <Popover.Target>
@@ -312,7 +338,76 @@ function Tile(p: TileProps) {
   );
 }
 
+/** What a screen built on multiview (the command center) can read and do. */
+export interface MultiviewApi {
+  /** Tiles by slot; slot 0 mirrors the main player while it plays live. */
+  tiles: Map<number, MultiviewTile>;
+  focused: number;
+  audible: number;
+  maxTiles: number;
+  /** The multiview state has arrived (until then `maxTiles` is a placeholder). */
+  loaded: boolean;
+  /** `min(maxTiles, stream limit)`. */
+  budget: number;
+  /** Puts a channel in a slot (slot 0 zaps the main player). Reports nothing to `onManualSet`. */
+  assignTile: (slot: number, channelId: number) => Promise<boolean>;
+  /** Stops a tile (never slot 0). Reports nothing to `onManualRemove`. */
+  remove: (slot: number) => void;
+  listen: (slot: number) => void;
+  focus: (slot: number) => void;
+  /** The layout the user picked (it falls back to grid when the tile count has no such layout). */
+  style: LayoutStyle;
+  /** Sets the layout. Reports nothing to `onStyleChange`. */
+  setStyle: (style: LayoutStyle) => void;
+}
+
+export interface MultiviewScreenProps {
+  /** Rendered over the canvas, inside the view: the command center's rail and its auto-fill. */
+  children?: (api: MultiviewApi) => ReactNode;
+  /** Width kept clear on the right for a side rail (px); the grid and toolbar sit left of it. */
+  sideWidth?: number;
+  /** Height kept clear at the bottom (px) for a strip such as the headline ticker; the toolbar sits above it. */
+  bottomInset?: number;
+  /** Extra toolbar controls, before Exit (a function gets the screen's API, e.g. to save the wall). */
+  toolbarExtra?: ReactNode | ((api: MultiviewApi) => ReactNode);
+  /** Layout to start with (default grid). */
+  initialStyle?: LayoutStyle;
+  /** The user changed the layout (toolbar or L). */
+  onStyleChange?: (style: LayoutStyle) => void;
+  /** The user put a channel in a slot (picker, add). */
+  onManualSet?: (slot: number, channelId: number) => void;
+  /** The user took a tile off screen (remove action, Del, unchecking in the add picker). */
+  onManualRemove?: (slot: number, channelId: number) => void;
+}
+
+/** Plain multiview: the wall the user builds by hand, which they can save as a command center. */
 export function MultiviewPage() {
+  // Set once this wall has been saved, so the next save can update it (the URL stays put: moving to
+  // the saved center's route would stop and restart every tile).
+  const [saved, setSaved] = useState<{ id: number; name: string } | null>(null);
+  const [edited, setEdited] = useState(false);
+  const touch = useCallback(() => setEdited(true), []);
+  return (
+    <MultiviewScreen
+      onManualSet={touch}
+      onManualRemove={touch}
+      onStyleChange={touch}
+      toolbarExtra={(api) => (
+        <SaveCenterControls
+          api={api}
+          center={saved}
+          edited={edited}
+          onSaved={(c) => {
+            setSaved(c);
+            setEdited(false);
+          }}
+        />
+      )}
+    />
+  );
+}
+
+export function MultiviewScreen({ children, sideWidth = 0, bottomInset = 0, toolbarExtra, initialStyle = 'grid', onStyleChange, onManualSet, onManualRemove }: MultiviewScreenProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const player = usePlayerStore((s) => s.player);
@@ -320,8 +415,11 @@ export function MultiviewPage() {
   const fullscreen = useUiStore((s) => s.fullscreen);
   const now = useNowEpoch(15_000);
 
-  // Slot 0 mirrors the main player: its channel when playing live.
-  const mainChannel = player.mode === 'live' && player.channelId != null ? player.channelId : null;
+  // Slot 0 mirrors the main player: its channel while a live play is active (or failed, so the error
+  // shows). A stopped player keeps its last channel id; showing that would leave a dead, black tile
+  // (opening multiview from a page other than the player stops playback on the way).
+  const mainLive = ACTIVE_PHASES.has(player.state) || player.state === 'Failed';
+  const mainChannel = player.mode === 'live' && player.channelId != null && mainLive ? player.channelId : null;
   const tiles = useMemo(() => {
     const m = new Map<number, MultiviewTile>();
     mv.tiles.filter((x) => x.slot !== 0).forEach((x) => m.set(x.slot, x));
@@ -330,12 +428,25 @@ export function MultiviewPage() {
     }
     return m;
   }, [mv.tiles, mainChannel, player.state, player.error]);
-  // The grid follows the tiles on screen, in slot order (the main player first); holes left by a
-  // removed tile close up. With nothing playing, one empty slot 0 offers the picker.
-  const order = useMemo(() => [...tiles.keys()].sort((a, b) => a - b), [tiles]);
-  const shown = order.length ? order : [0];
+  // The grid follows the tiles on screen, in slot order (the main player first) unless "make main"
+  // rearranged them; holes left by a removed tile close up. With nothing playing, one empty slot 0
+  // offers the picker. "Make main" only swaps grid positions: every stream keeps playing.
+  const [arrangement, setArrangement] = useState<number[]>([]);
+  const order = useMemo(() => {
+    const kept = arrangement.filter((slot) => tiles.has(slot));
+    const added = [...tiles.keys()].filter((slot) => !kept.includes(slot)).sort((a, b) => a - b);
+    return [...kept, ...added];
+  }, [arrangement, tiles]);
+  const shown = useMemo(() => (order.length ? order : [0]), [order]);
   const styles = stylesFor(shown.length);
-  const [style, setStyle] = useState<LayoutStyle>('grid');
+  const [style, setStyle] = useState<LayoutStyle>(initialStyle);
+  const changeStyle = useCallback(
+    (next: LayoutStyle) => {
+      setStyle(next);
+      onStyleChange?.(next);
+    },
+    [onStyleChange, setStyle],
+  );
   const effectiveStyle = styles.includes(style) ? style : 'grid';
   const spec = layoutFor(shown.length, effectiveStyle);
 
@@ -404,9 +515,10 @@ export function MultiviewPage() {
   const setTile = useCallback(
     (slot: number, channelId: number) => {
       setPickerSlot(null);
+      onManualSet?.(slot, channelId);
       return assignTile(slot, channelId);
     },
-    [assignTile],
+    [assignTile, onManualSet],
   );
 
   useEffect(() => {
@@ -425,8 +537,26 @@ export function MultiviewPage() {
     },
     [audioFollows, tiles, mv.audible, listen_],
   );
-  const makeMain = useCallback((slot: number) => void invoke('multiview_make_main', { slot }).catch(notifyError), []);
+  const makeMain = useCallback(
+    (slot: number) => {
+      const i = order.indexOf(slot);
+      if (i <= 0) return;
+      const first = order[0] ?? slot;
+      setArrangement(order.map((s, j) => (j === 0 ? slot : j === i ? first : s)));
+      // Making a stream the main one means wanting to hear it, whatever "audio follows focus" says.
+      if (mv.audible !== slot) listen_(slot);
+    },
+    [order, mv.audible, listen_],
+  );
   const remove = useCallback((slot: number) => void invoke('multiview_remove_tile', { slot }), []);
+  const removeByUser = useCallback(
+    (slot: number) => {
+      const id = tiles.get(slot)?.channelId;
+      if (id != null) onManualRemove?.(slot, id);
+      remove(slot);
+    },
+    [tiles, onManualRemove, remove],
+  );
   const multi: PickerMulti = {
     checked: new Set([...onScreen.keys(), ...pending.keys()]),
     locked: new Set(mainChannel != null ? [mainChannel] : []),
@@ -434,11 +564,12 @@ export function MultiviewPage() {
     onToggle: (c, on) => {
       if (!on) {
         const slot = order.find((s) => tiles.get(s)?.channelId === c.id);
-        if (slot != null && slot !== 0) remove(slot);
+        if (slot != null && slot !== 0) removeByUser(slot);
         return;
       }
       if (freeSlot == null) return;
       const slot = freeSlot;
+      onManualSet?.(slot, c.id);
       setPending((m) => new Map(m).set(c.id, slot));
       void (async () => {
         if (!(await assignTile(slot, c.id))) setPending((m) => {
@@ -453,10 +584,12 @@ export function MultiviewPage() {
   const exit = useCallback(() => void navigate(mainChannel != null ? '/player' : '/channels', { replace: true }), [navigate, mainChannel]);
   const fullScreen = useCallback(
     async (slot: number) => {
-      if (slot !== 0) await invoke('multiview_make_main', { slot }).catch(notifyError);
+      // Leaving multiview stops every tile, so only the chosen channel moves to the main player.
+      const id = tiles.get(slot)?.channelId;
+      if (slot !== 0 && id != null && (await playChannel(id)) != null) return;
       exit();
     },
-    [exit],
+    [exit, tiles],
   );
 
   useEffect(() => {
@@ -473,11 +606,11 @@ export function MultiviewPage() {
         const slot = order[Number(e.key) - 1];
         if (slot != null) focus(slot);
       } else if (e.key === 'a' || e.key === 'A') listen_(focused);
-      else if (e.key === 'Enter' && focused !== 0) makeMain(focused);
+      else if (e.key === 'Enter' && order.indexOf(focused) > 0) makeMain(focused);
       else if (e.key === 'f' || e.key === 'F') void fullScreen(focused);
-      else if ((e.key === 'Delete' || e.key === 'Backspace') && focused !== 0) remove(focused);
+      else if ((e.key === 'Delete' || e.key === 'Backspace') && focused !== 0) removeByUser(focused);
       else if (e.key === 'n' || e.key === 'N') setAddOpen(true);
-      else if (e.key === 'l' || e.key === 'L') setStyle(nextStyle(effectiveStyle, styles));
+      else if (e.key === 'l' || e.key === 'L') changeStyle(nextStyle(effectiveStyle, styles));
       else if (e.key === 'Escape') {
         if (fullscreen) setFullscreen(false);
         else exit();
@@ -486,7 +619,7 @@ export function MultiviewPage() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [order, focused, pickerSlot, addOpen, freeSlot, focus, listen_, makeMain, fullScreen, remove, exit, effectiveStyle, styles, fullscreen]);
+  }, [order, focused, pickerSlot, addOpen, freeSlot, focus, listen_, makeMain, fullScreen, removeByUser, exit, effectiveStyle, styles, fullscreen, changeStyle]);
 
   const pickerBudget = t('multiview.pickerBudget', { used: inUse, total: budget });
   const picker = (slot: number) => (
@@ -498,10 +631,22 @@ export function MultiviewPage() {
     const x = tiles.get(slot);
     return `${slot}:${x && x.failure == null && SHOWS_VIDEO.has(x.state) ? 1 : 0}`;
   })].join('|');
-  const canvas = useCanvasPath(rootRef, layoutKey);
+  const canvas = useCanvasPath(rootRef, `${layoutKey}|${sideWidth}|${bottomInset}`);
+  // Picture-in-picture: the mini player's native surface overlaps the main one, so put it on top.
+  // Again whenever its tile starts showing video (a surface made or remade since sits wherever its
+  // platform puts new ones).
+  const float = useMemo(() => floatingTile(spec.areas, shown, tiles), [spec.areas, shown, tiles]);
+  useRaiseSurface(float.raise, float.channelId);
+  const api: MultiviewApi = { tiles, focused, audible: mv.audible, maxTiles: mv.maxTiles, loaded: mv.loaded, budget, assignTile, remove, listen: listen_, focus, style, setStyle };
 
   return (
-    <div ref={rootRef} className={classes.root} data-idle={chromeHidden || undefined}>
+    <div
+      ref={rootRef}
+      className={classes.root}
+      data-idle={chromeHidden || undefined}
+      data-side={sideWidth > 0 || undefined}
+      style={{ '--mv-side': `${sideWidth}px`, '--mv-bottom': `${bottomInset}px` } as React.CSSProperties}
+    >
       <svg className={classes.canvas} aria-hidden>
         <path d={canvas} fillRule="evenodd" />
       </svg>
@@ -515,6 +660,7 @@ export function MultiviewPage() {
               slot={slot}
               position={position}
               area={spec.areas[position] ?? { gridColumn: 'auto', gridRow: 'auto' }}
+              underFloat={float.position > 0 && position === 0}
               tile={tile}
               channel={tile ? byId.get(tile.channelId) : undefined}
               focused={focused === slot}
@@ -529,7 +675,7 @@ export function MultiviewPage() {
               onListen={() => listen_(slot)}
               onMakeMain={() => makeMain(slot)}
               onFullScreen={() => void fullScreen(slot)}
-              onRemove={() => remove(slot)}
+              onRemove={() => removeByUser(slot)}
               now={now}
               programme={prog}
             />
@@ -552,7 +698,7 @@ export function MultiviewPage() {
           <SegmentedControl
             size="xs"
             value={effectiveStyle}
-            onChange={(v) => setStyle(v as LayoutStyle)}
+            onChange={(v) => changeStyle(v as LayoutStyle)}
             aria-label={t('multiview.layout')}
             data={styles.map((l) => ({
               value: l,
@@ -573,10 +719,12 @@ export function MultiviewPage() {
           size="sm"
           onClick={toggleFullscreen}
         />
+        {typeof toolbarExtra === 'function' ? toolbarExtra(api) : toolbarExtra}
         <DLButton variant="default" size="sm" keyHint="Esc" onClick={exit}>
           {t('multiview.exit')}
         </DLButton>
       </div>
+      {children?.(api)}
     </div>
   );
 }

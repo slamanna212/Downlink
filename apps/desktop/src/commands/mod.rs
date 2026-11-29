@@ -4,12 +4,15 @@
 
 pub mod app;
 pub mod catalog;
+pub mod command_center;
 pub mod diagnostics;
+pub mod feeds;
 pub mod media;
 pub mod mediaserver;
 pub mod metadata;
 pub mod player;
 pub mod settings;
+pub mod sports;
 pub mod updates;
 
 pub type CmdResult<T> = Result<T, downlink_core::AppError>;

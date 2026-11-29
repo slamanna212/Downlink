@@ -57,6 +57,7 @@ export interface Group {
   id: number;
   sourceId: number;
   name: string;
+  position: number;
   /** Channels in the group (computed by Rust). */
   count: number;
 }
@@ -246,7 +247,7 @@ export interface AppError {
 }
 
 export interface CatalogUpdated {
-  scope?: 'status' | 'channels' | 'guide' | 'recordings' | 'syncComplete' | 'sources';
+  scope?: 'status' | 'channels' | 'guide' | 'recordings' | 'syncComplete' | 'sources' | 'sports';
   sourceId: number;
   channels: number;
   groups: number;
@@ -298,6 +299,8 @@ export interface AppSettings {
   rtxSuperResolution?: boolean;
   /** NVIDIA RTX Video HDR, SDR shown as HDR (needs `hdrOutput` auto). Missing = off. */
   rtxHdr?: boolean;
+  /** Cheaper scaling and decoding for slow machines. Missing = off. */
+  performanceMode?: boolean;
   /** Percent, 50..150. */
   subtitleSize: number;
   subtitleBackground: boolean;
@@ -348,6 +351,8 @@ export interface SessionStats {
   rtxHdrRequested?: boolean;
   /** RTX HDR is turning this SDR video into HDR; null unless requested and known. */
   rtxHdrActive?: boolean | null;
+  /** RTX HDR is on in settings but held off because the window is on an SDR monitor. Missing on older builds. */
+  rtxHdrSdrDisplay?: boolean;
   /** e.g. "bt.709", "bt.2020". */
   primaries: string | null;
   bitDepth: number | null;
@@ -504,6 +509,16 @@ export interface ProgrammeHit {
 export interface SearchResult {
   channels: Channel[];
   programmes: ProgrammeHit[];
+  /** Movies and series whose title matches. */
+  vod: VodHit[];
+}
+
+export interface VodHit {
+  id: number;
+  kind: 'movie' | 'series';
+  title: string;
+  year: number | null;
+  poster: string | null;
 }
 
 // ---- VOD ----
@@ -748,4 +763,163 @@ export interface TmdbStatus {
   /** A key is saved (it never comes back to the UI). */
   configured: boolean;
   language: string;
+}
+
+// ---- sports tracking (docs/SPORTS.md) ---------------------------------------------------------
+
+export type SportsSession = 'race' | 'qualifying' | 'practice' | 'shows';
+
+export interface SportsTeam {
+  key: string;
+  name: string;
+  /** Nickname ("Bears"). */
+  short: string;
+  abbr: string;
+}
+
+/** Motorsport grouping (SPORTS §2.2); display names come from `t('sports.group.*')`. */
+export type SportsGroup = 'open_wheel' | 'stock_car' | 'sports_car' | 'motorcycle' | 'rally' | 'drag_dirt';
+
+/** Catalog sport (picker tabs); display names come from `t('sports.sport.*')`. */
+export type SportsSport = 'football' | 'basketball' | 'hockey' | 'baseball' | 'soccer' | 'motorsport' | 'other';
+
+export interface SportsLeague {
+  key: string;
+  name: string;
+  kind: 'team' | 'motorsport';
+  /** Motorsport only. A string so a newer catalog group never breaks the UI. */
+  group: SportsGroup | (string & {}) | null;
+  /** Settings picker tab. A string so a newer catalog sport never breaks the UI. */
+  sport: SportsSport | (string & {});
+  teams: SportsTeam[];
+}
+
+export interface SportsCatalog {
+  leagues: SportsLeague[];
+  sessions: SportsSession[];
+}
+
+/** `sports.follow` (SPORTS §3). Unknown keys are kept as-is and ignored. */
+export interface SportsFollow {
+  version: number;
+  includeReplays: boolean;
+  /** Present = followed; empty `teams` = every game in the league. */
+  leagues: Record<string, { teams: string[] }>;
+  series: Record<string, { sessions: SportsSession[] }>;
+  /**
+   * Command center order, best first: `league:team`, or a league / series key for "all games" and
+   * series. Followed items not listed rank after, in catalog order. Absent in older documents.
+   */
+  priority?: string[];
+}
+
+export interface SportsMatch {
+  channel: Channel;
+  /** Null for channel-name-only matches (event channels): shown as "on today". */
+  programme: Programme | null;
+  league: string;
+  leagueName: string;
+  /** Team keys that matched (followed or not). */
+  teams: string[];
+  followedTeams: string[];
+  /** Motorsport only. */
+  session: SportsSession | null;
+  /** A live broadcast (not a replay). Not "airing now": compare the programme times for that. */
+  live: boolean;
+  /** Live was inferred because the guide never sets LIVE flags ("likely live"). */
+  liveInferred: boolean;
+  source: 'programme' | 'channel';
+  score: number;
+  /** Event channels only: the start time read from the channel name, when it names one. */
+  eventStartUtc: number | null;
+  /** Other channels showing the same event, best first (SPORTS §5.1). The backend picks `channel`. */
+  alternates: Channel[];
+}
+
+// ---- saved command centers (COMMAND_CENTER §6.1) -------------------------------------------------
+
+/**
+ * The rail document of a saved center: an opaque JSON object the UI owns (≤ 64 KiB). Phase 3 puts
+ * `feeds: [{ id }]` here for the Headlines section. Unknown keys must be kept on save.
+ */
+export interface CommandCenterRail {
+  feeds?: { id: number }[];
+  [key: string]: unknown;
+}
+
+export interface CommandCenterTile {
+  /** 0 = the main player .. 8. */
+  slot: number;
+  channel: Channel;
+}
+
+export interface CommandCenter {
+  id: number;
+  name: string;
+  layoutStyle: 'grid' | 'featured' | 'pip';
+  /** The slot that plays sound. */
+  audible: number;
+  rail: CommandCenterRail;
+  /** Visible tiles in slot order (hidden or removed channels are left out). */
+  tiles: CommandCenterTile[];
+  createdUtc: number;
+  updatedUtc: number;
+}
+
+export interface CommandCenterSummary {
+  id: number;
+  name: string;
+  tileCount: number;
+  /** Up to four channel ids in slot order, for the card preview. */
+  channelIds: number[];
+  updatedUtc: number;
+}
+
+export interface CommandCenterSave {
+  /** Null creates a new center. */
+  id: number | null;
+  /** Trimmed, 1–80 characters. */
+  name: string;
+  layoutStyle: 'grid' | 'featured' | 'pip';
+  audible: number;
+  rail: CommandCenterRail;
+  /** At most 9, unique slots 0..8. */
+  tiles: { slot: number; channelId: number }[];
+}
+
+// ---- news feeds (COMMAND_CENTER §6.2) -------------------------------------------------------------
+
+/**
+ * A user-added RSS/Atom feed. `url` is the address as entered, or with its credential masked
+ * (`token=***`, no userinfo) when `hasSecret` — the full address then lives in the OS keychain.
+ * `lastError` is redacted and URL-free.
+ */
+export interface Feed {
+  id: number;
+  url: string;
+  hasSecret: boolean;
+  title: string | null;
+  siteUrl: string | null;
+  lastFetchUtc: number | null;
+  lastOkUtc: number | null;
+  lastError: string | null;
+  itemCount: number;
+}
+
+/** One headline. Plain text only (HTML already stripped); `link` is http(s) or null. */
+export interface FeedItem {
+  feedId: number;
+  guid: string;
+  /** ≤ 300 characters. */
+  title: string;
+  link: string | null;
+  /** ≤ 400 characters. */
+  summary: string | null;
+  /** UTC seconds: publish time, or first-seen time when the feed gave none. */
+  publishedUtc: number;
+}
+
+/** `feeds://updated`: these feeds gained or changed items. */
+export interface FeedsUpdated {
+  feedIds: number[];
 }

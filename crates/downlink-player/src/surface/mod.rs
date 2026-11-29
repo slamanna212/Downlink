@@ -11,7 +11,7 @@ pub mod linux;
 #[cfg(target_os = "macos")]
 pub mod macos;
 #[cfg(target_os = "linux")]
-mod wayland_hdr;
+mod wayland_video;
 #[cfg(target_os = "windows")]
 pub mod windows;
 
@@ -47,13 +47,15 @@ pub trait VideoSurface {
     fn rebind(&self, _engine: Arc<crate::engine::Engine>) {}
     fn set_bounds(&self, bounds: SurfaceBounds);
     fn set_visible(&self, visible: bool);
+    /// Put this surface on top of the other video surfaces (still under the webview), for layouts
+    /// where surfaces overlap (multiview picture-in-picture). Default: no-op.
+    fn raise(&self) {}
     /// Tear down the surface and free the render context.
     fn detach(&mut self);
 }
 
-/// The user's HDR output setting, for surfaces that pick their rendering path when attached (Linux).
-/// Updated by [`crate::Player::new`] and [`crate::Player::set_preferences`]; read at attach time, so a
-/// change applies the next time a video surface is created.
+/// The user's HDR output setting, for the Linux Wayland video surface (read live on each frame).
+/// Updated by [`crate::Player::new`] and [`crate::Player::set_preferences`].
 static HDR_AUTO: AtomicBool = AtomicBool::new(true);
 
 pub(crate) fn set_hdr_output(h: HdrOutput) {
@@ -63,4 +65,18 @@ pub(crate) fn set_hdr_output(h: HdrOutput) {
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub(crate) fn hdr_output_auto() -> bool {
     HDR_AUTO.load(Ordering::Relaxed)
+}
+
+/// Whether the monitor the main window is on has HDR turned on. Kept current by the Windows
+/// surface; gates RTX HDR so SDR monitors don't get SDR -> RTX HDR -> tone-mapped back to SDR.
+/// Always false elsewhere (no RTX Video outside Windows).
+static DISPLAY_HDR: AtomicBool = AtomicBool::new(false);
+
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+pub(crate) fn set_display_hdr(hdr: bool) -> bool {
+    DISPLAY_HDR.swap(hdr, Ordering::Relaxed) != hdr
+}
+
+pub(crate) fn display_hdr() -> bool {
+    DISPLAY_HDR.load(Ordering::Relaxed)
 }

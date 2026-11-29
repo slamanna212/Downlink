@@ -3,11 +3,14 @@
 //! command-level verbs of PLAN §2.5. Returns camelCase serde DTOs matching
 //! `apps/ui/src/api/types.ts`; events go out on a broadcast channel the app forwards.
 
+mod command;
 mod details;
 pub mod dto;
+mod feeds;
 mod logtail;
 mod media;
 mod mediaserver;
+mod sports;
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -111,8 +114,8 @@ async fn file_sha256(path: PathBuf) -> Result<String> {
     tokio::task::spawn_blocking(move || -> Result<String> {
         use sha2::{Digest, Sha256};
         use std::io::Read;
-        let file = crate::util::open_import_file(&path)?;
-        let mut f = crate::util::BoundedReader::new(file, crate::util::MAX_IMPORT_FILE_BYTES);
+        let file = crate::util::open_import_file_limited(&path, crate::util::MAX_GUIDE_FILE_BYTES)?;
+        let mut f = crate::util::BoundedReader::new(file, crate::util::MAX_GUIDE_FILE_BYTES);
         let mut h = Sha256::new();
         let mut buf = vec![0u8; 256 * 1024];
         loop {
@@ -164,6 +167,9 @@ pub struct ServiceConfig {
     pub app_version: String,
 }
 
+/// A per-key async lock (one long-running job at a time).
+type AsyncLock = Arc<tokio::sync::Mutex<()>>;
+
 pub struct Service {
     store: Store,
     secrets: Arc<dyn SecretStore>,
@@ -175,6 +181,8 @@ pub struct Service {
     status: Mutex<HashMap<i64, SourceStatus>>,
     /// One sync at a time per source: a manual sync during an auto refresh waits for it.
     sync_locks: Mutex<HashMap<i64, Arc<tokio::sync::Mutex<()>>>>,
+    /// One download of a source's whole VOD catalogue (movies or series) at a time.
+    vod_catalog_locks: Mutex<HashMap<(i64, &'static str), AsyncLock>>,
     /// Auto refresh interval in seconds (0 = off), cached from settings for `status_of`.
     auto_refresh_secs: std::sync::atomic::AtomicI64,
     registered_logos: Mutex<HashSet<String>>,
@@ -195,6 +203,12 @@ pub struct Service {
     #[allow(clippy::option_option)]
     tmdb: tokio::sync::Mutex<Option<Option<Arc<crate::tmdb::TmdbClient>>>>,
     tmdb_api: std::sync::RwLock<String>,
+    /// One sports match rebuild at a time.
+    sports_rebuild: Arc<tokio::sync::Mutex<()>>,
+    /// Set when a background rebuild is asked for while one runs; the running one goes again.
+    sports_dirty: Arc<std::sync::atomic::AtomicBool>,
+    /// News feed polling for watched feeds (docs/COMMAND_CENTER.md §6.2).
+    feeds: crate::feeds::FeedPoller,
 }
 
 impl Service {
@@ -239,6 +253,7 @@ impl Service {
             dispatcharr: RwLock::new(HashMap::new()),
             status: Mutex::new(HashMap::new()),
             sync_locks: Mutex::new(HashMap::new()),
+            vod_catalog_locks: Mutex::new(HashMap::new()),
             auto_refresh_secs: std::sync::atomic::AtomicI64::new(DEFAULT_AUTO_REFRESH_HOURS * 3600),
             registered_logos: Mutex::new(HashSet::new()),
             current_stream: Mutex::new(HashMap::new()),
@@ -251,6 +266,9 @@ impl Service {
             plex_tv_url: std::sync::RwLock::new(crate::mediaserver::plex::PLEX_TV.to_owned()),
             tmdb: tokio::sync::Mutex::new(None),
             tmdb_api: std::sync::RwLock::new(crate::tmdb::TMDB_API.to_owned()),
+            sports_rebuild: Arc::new(tokio::sync::Mutex::new(())),
+            sports_dirty: Arc::new(std::sync::atomic::AtomicBool::new(false)),
+            feeds: crate::feeds::FeedPoller::new(),
         })
     }
 
@@ -389,8 +407,7 @@ impl Service {
                     row.username.as_deref().unwrap_or_default(),
                     pw,
                     tls_pin,
-                )?
-                .with_store(self.store.clone());
+                )?;
                 client.attach_credentials(self.secrets.clone(), &row.uuid)?;
                 Arc::new(client)
             }
@@ -987,10 +1004,16 @@ impl Service {
         {
             tracing::warn!(error = %e, "state sync failed");
         }
+        // Channel and guide row counts may have moved by millions: refresh planner statistics.
+        if let Err(e) = self.store.optimize().await {
+            tracing::warn!(error = %e, "database optimize failed");
+        }
         self.progress(source_id, "done", 4, 4);
         self.emit(Event::CatalogUpdated(
             self.counts(source_id, CatalogChange::SyncComplete).await?,
         ));
+        // Guide and channels are final: re-match followed sports (docs/SPORTS.md §4).
+        self.rebuild_sports_logged().await;
         Ok(())
     }
 
@@ -1139,6 +1162,12 @@ impl Service {
         });
         match r {
             Ok(rep) => {
+                if rep.capped > 0 {
+                    tracing::warn!(
+                        capped = rep.capped,
+                        "guide is larger than the stored-guide limit; the rest was skipped"
+                    );
+                }
                 tracing::info!(
                     programmes = rep.programmes,
                     by_name = rep.matches.by_name,
@@ -1255,6 +1284,7 @@ impl Service {
                     self.emit(Event::CatalogUpdated(
                         self.counts(r.id, CatalogChange::Guide).await?,
                     ));
+                    self.rebuild_sports_logged().await;
                 }
                 Err(e) => tracing::warn!(source_id = r.id, error = %e, "guide refresh failed"),
             }
@@ -1289,6 +1319,7 @@ impl Service {
         self.emit(Event::CatalogUpdated(
             self.counts(source_id, CatalogChange::Guide).await?,
         ));
+        self.rebuild_sports_logged().await;
         Ok(r)
     }
 
@@ -1301,20 +1332,7 @@ impl Service {
     // ---- content filters / settings ---------------------------------------------------------
 
     async fn filter(&self) -> Result<ChannelFilter> {
-        let flag = |k: &'static str| {
-            let store = self.store.clone();
-            async move {
-                store
-                    .kv_get(k)
-                    .await
-                    .map(|v| v.is_some_and(|(v, _)| v == "1"))
-            }
-        };
-        Ok(ChannelFilter {
-            include_adult: flag(PREF_ADULT).await?,
-            include_radio: flag(PREF_RADIO).await?,
-            ..Default::default()
-        })
+        channel_filter(&self.store).await
     }
 
     /// Show/hide adult and radio channels (enforced in `catalog/`).
@@ -1329,7 +1347,10 @@ impl Service {
             .await?;
         self.store
             .kv_set(PREF_RADIO, if include_radio { "1" } else { "0" }, now)
-            .await
+            .await?;
+        // Matches only cover visible channels.
+        self.rebuild_sports_logged().await;
+        Ok(())
     }
 
     fn default_settings() -> Map<String, Value> {
@@ -1418,6 +1439,7 @@ impl Service {
                 id: g.id,
                 source_id: g.source_id,
                 name: g.name,
+                position: g.position,
                 channel_count: g.channel_count,
                 count: g.channel_count,
             })
@@ -1563,11 +1585,17 @@ impl Service {
             ..f.clone()
         };
         // Both legs are independent reads: run them concurrently on the pool.
-        let (rows, progs) = tokio::join!(
+        let (rows, progs, vod) = tokio::join!(
             catalog::list_channels(&self.store, &chan_filter, limit, 0),
             catalog::search_programmes(&self.store, &f, query, now_utc(), limit),
+            self.search_vod_titles(query, limit.min(media::VOD_SEARCH_LIMIT)),
         );
         let (rows, progs) = (rows?, progs?);
+        // VOD is a bonus leg: a slow or failing server never fails the search.
+        let vod = vod.unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "vod search failed");
+            Vec::new()
+        });
         // Each hit carries its full channel DTO (logo included) so the UI needs no second call.
         let ids: Vec<i64> = {
             let mut seen = HashSet::new();
@@ -1608,6 +1636,7 @@ impl Service {
         Ok(SearchDto {
             channels,
             programmes,
+            vod,
         })
     }
 
@@ -2423,4 +2452,23 @@ impl ImageFetcher for ServiceFetcher<'_> {
 fn is_tmdb_artwork(url: &str) -> bool {
     reqwest::Url::parse(url)
         .is_ok_and(|u| u.scheme() == "https" && u.host_str() == Some(crate::tmdb::IMAGE_HOST))
+}
+
+/// The content filter from settings (adult/radio visibility). A free function so background
+/// tasks holding only a `Store` can use it.
+async fn channel_filter(store: &Store) -> Result<ChannelFilter> {
+    let flag = |k: &'static str| {
+        let store = store.clone();
+        async move {
+            store
+                .kv_get(k)
+                .await
+                .map(|v| v.is_some_and(|(v, _)| v == "1"))
+        }
+    };
+    Ok(ChannelFilter {
+        include_adult: flag(PREF_ADULT).await?,
+        include_radio: flag(PREF_RADIO).await?,
+        ..Default::default()
+    })
 }

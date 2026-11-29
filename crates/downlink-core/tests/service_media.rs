@@ -170,7 +170,8 @@ async fn vod_categories_come_from_the_sync_cache_not_the_provider() {
             true,
         )
         .await
-        .unwrap();
+        .unwrap()
+        .items;
     assert!(movies[0].poster.is_some());
     assert!(movies.iter().all(|m| m.backdrop.is_none()));
     assert!(
@@ -874,6 +875,11 @@ async fn xtream_vod_through_the_service() {
         .await
         .unwrap();
     assert_eq!(paged[0].title, "Test Movie 2 (2022)");
+    // The global search finds titles in the stored catalogue.
+    let found = svc.search("movie 2", 20).await.unwrap();
+    assert_eq!(found.vod.len(), 1);
+    assert_eq!(found.vod[0].kind, "movie");
+    assert_eq!(found.vod[0].title, "Test Movie 2 (2022)");
 
     let p = svc
         .play_vod(PlayVodArgs {

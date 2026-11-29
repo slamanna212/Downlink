@@ -1,7 +1,9 @@
 // Mock backend for browser dev and Storybook. SYNTHETIC data only (CLAUDE rule 16): no real provider
 // names, URLs or EPG. `?mock=empty` in the URL simulates a fresh install with no source;
-// `?mock=offline` simulates a source that is offline.
+// `?mock=offline` simulates a source that is offline; `?mock=centers` adds a sample saved command center.
 import * as vod from './ipc.mock.vod';
+import { MOCK_SPORTS_CATALOG, mockSportsFollow, sportsMatchesFor } from './ipc.mock.sports';
+import { createMockFeeds } from './ipc.mock.feeds';
 import type { Backend, CommandName, Commands, EventName, Events, Unlisten } from './ipc';
 import {
   Cap,
@@ -19,6 +21,7 @@ import {
   type MultiviewState,
   type MultiviewTile,
   type MediaDetails,
+  type CommandCenter,
 } from './types';
 
 const NAMES = [
@@ -76,7 +79,7 @@ export function mockSources(empty: boolean, status: Source['status'] = 'connecte
 }
 
 export function mockGroups(): Group[] {
-  return GROUP_NAMES.map((name, i) => ({ id: i + 1, sourceId: 1, name, count: 0 }));
+  return GROUP_NAMES.map((name, i) => ({ id: i + 1, sourceId: 1, name, position: i, count: 0 }));
 }
 
 /** Inline SVG stand-in for a `dlimg://` logo so the real-logo plate renders in the browser. */
@@ -220,6 +223,21 @@ export function createMockBackend(): Backend {
   let tmdbKey = mode === 'tmdb';
   let update: UpdateStatus = { channel: 'stable', current: '0.0.0-mock', available: null, notes: null, lastChecked: null, ready: false };
   let searchIndex: { programme: Programme; channel: Channel; hay: string }[] | null = null;
+  let sportsFollow = mockSportsFollow(mode === 'sports');
+  const sportsBase = Math.floor(nowSec() / 300) * 300;
+  const sportsProgrammes = new Map<string, Programme>();
+  // Saved command centers (COMMAND_CENTER §6.1): none by default; `?mock=centers` or `?mock=sports`
+  // adds one invented sample.
+  type StoredCenter = Omit<CommandCenter, 'tiles'> & { tiles: { slot: number; channelId: number }[] };
+  const centers: StoredCenter[] = [];
+  let nextCenterId = 1;
+  if ((mode === 'centers' || mode === 'sports') && channels.length >= 6) {
+    const at = nowSec() - 3600;
+    centers.push({
+      id: nextCenterId++, name: 'Morning briefing', layoutStyle: 'grid', audible: 0, rail: { feeds: [{ id: 1 }, { id: 2 }] },
+      tiles: [0, 1, 2, 3, 4, 5].map((slot) => ({ slot, channelId: channels[slot * 3]!.id })), createdUtc: at, updatedUtc: at,
+    });
+  }
   let statsTimer: ReturnType<typeof setInterval> | null = null;
   let player = idleState();
   const streamInUse = new Map<number, number>();
@@ -275,6 +293,8 @@ export function createMockBackend(): Backend {
     emit('catalog://updated', { sourceId, channels: channels.length, groups: groups.length, programmes: channels.length * 24 });
   };
 
+  // News feeds (COMMAND_CENTER §6.2): three invented feeds unless `?mock=empty`.
+  const feedsMock = createMockFeeds(emit, mode !== 'empty');
   const impl: { [C in CommandName]: (a: Commands[C]['args']) => Commands[C]['result'] | Promise<Commands[C]['result']> } = {
     list_sources: () => sources.map((s) => ({ ...s })),
     list_groups: () => withCounts(),
@@ -353,7 +373,7 @@ export function createMockBackend(): Backend {
     },
     search: ({ query, limit }) => {
       const q = query.trim().toLowerCase();
-      if (!q) return { channels: [], programmes: [] };
+      if (!q) return { channels: [], programmes: [], vod: [] };
       const hits = channels.filter((c) => c.name.toLowerCase().includes(q) || String(c.number ?? '').startsWith(q));
       // Programme index built once (now/next of the first 300 channels): keeps the mock off the render path.
       searchIndex ??= channels.slice(0, 300).flatMap((c) => {
@@ -361,7 +381,7 @@ export function createMockBackend(): Backend {
         return [nn.now, nn.next].filter((p): p is Programme => !!p).map((p) => ({ programme: p, channel: c, hay: (p.title ?? '').toLowerCase() }));
       });
       const progs = searchIndex.filter((x) => x.hay.includes(q)).slice(0, limit).map(({ programme, channel }) => ({ programme, channel }));
-      return { channels: hits.slice(0, limit), programmes: progs };
+      return { channels: hits.slice(0, limit), programmes: progs, vod: vod.searchVod(q, Math.min(limit, 12)) };
     },
     get_channel_by_uuid: ({ uuid }) => channels.find((c) => c.uuid === uuid) ?? null,
     export_diagnostics: () => '/home/user/Downloads/downlink-diagnostics.zip',
@@ -382,13 +402,13 @@ export function createMockBackend(): Backend {
     },
     quit_app: () => null,
     list_vod_categories: ({ kind }) => vod.vodCategories(kind),
-    list_movies: (a) => vod.listMovies(a),
+    list_movies: (a) => ({ items: vod.listMovies(a), total: vod.countMovies(a) }),
     get_movie: ({ id }) => {
       const m = vod.getMovie(id);
       if (!m) throw appError('stream', 'That movie is no longer in the library.');
       return m;
     },
-    list_series: (a) => vod.listSeries(a),
+    list_series: (a) => ({ items: vod.listSeries(a), total: vod.countSeries(a) }),
     get_series: ({ id }) => {
       const s = vod.getSeries(id);
       if (!s) throw appError('stream', 'That series is no longer in the library.');
@@ -458,7 +478,8 @@ export function createMockBackend(): Backend {
     player_command: ({ command }) => {
       if (command.kind === 'pause') setPlayer({ state: 'Paused' });
       else if (command.kind === 'resume') setPlayer({ state: 'Playing' });
-      else if (command.kind === 'stop') setPlayer({ ...idleState(), state: 'Stopped' });
+      // Like the real backend, a stop keeps the last channel (and mode).
+      else if (command.kind === 'stop') setPlayer({ ...idleState(), state: 'Stopped', mode: player.mode, channelId: player.channelId });
       else if (command.kind === 'setVolume') setPlayer({ volume: command.volume });
       else if (command.kind === 'setMuted') setPlayer({ muted: command.muted });
       else if ((command.kind === 'seekTo' || command.kind === 'seekBy') && player.mode === 'live') {
@@ -589,17 +610,8 @@ export function createMockBackend(): Backend {
       emit('multiview://state', mvState());
       return null;
     },
-    multiview_make_main: ({ slot }) => {
-      const t = mvTiles.get(slot);
-      if (!t) return null;
-      const main = player.channelId;
-      impl.play_channel({ channelId: t.channelId });
-      if (main != null) mvTiles.set(slot, { ...t, channelId: main });
-      else mvTiles.delete(slot);
-      emit('multiview://state', mvState());
-      return null;
-    },
     multiview_set_bounds: () => null,
+    multiview_raise: () => null,
     multiview_exit: () => {
       mvTiles.clear();
       mvAudible = 0;
@@ -696,7 +708,7 @@ export function createMockBackend(): Backend {
       await wait(250);
       if (target.kind === 'programme') {
         const [cid] = target.id.split(':').map(Number);
-        const p = genProgrammes(cid ?? 0, 0, 4e9, scheduled).find((x) => x.id === target.id);
+        const p = sportsProgrammes.get(target.id) ?? genProgrammes(cid ?? 0, 0, 4e9, scheduled).find((x) => x.id === target.id);
         if (!p) throw appError('local', 'That programme is no longer in the guide.');
         return mockDetails({ kind: 'programme', title: p.title ?? 'Programme', episodeTitle: p.subtitle, season: p.season, episode: p.episode, description: p.description, isNew: p.isNew, isLive: p.isLive, isPremiere: p.isPremiere, isFinale: p.isFinale, runtimeMins: Math.round((p.endUtc - p.startUtc) / 60) }, tmdbKey);
       }
@@ -718,6 +730,60 @@ export function createMockBackend(): Backend {
       tmdbKey = false;
       return { configured: false, language: 'en-US' };
     },
+    sports_catalog: () => MOCK_SPORTS_CATALOG,
+    sports_follow_get: () => structuredClone(sportsFollow),
+    sports_follow_set: async ({ follow }) => {
+      await wait(120);
+      sportsFollow = structuredClone(follow);
+      emit('catalog://updated', { scope: 'sports', sourceId: 1, channels: channels.length, groups: groups.length, programmes: 0 });
+      return null;
+    },
+    sports_matches: ({ startUtc, endUtc }) => {
+      const { matches, programmes } = sportsMatchesFor(sportsFollow, channels, startUtc, endUtc, nowSec(), sportsBase);
+      for (const [id, p] of programmes) sportsProgrammes.set(id, p);
+      return matches;
+    },
+    command_centers_list: () =>
+      [...centers].sort((a, b) => b.updatedUtc - a.updatedUtc || b.id - a.id).map((c) => {
+        const ids = c.tiles.map((x) => x.channelId).filter((id) => channels.some((ch) => ch.id === id));
+        return { id: c.id, name: c.name, tileCount: ids.length, channelIds: ids.slice(0, 4), updatedUtc: c.updatedUtc };
+      }),
+    command_center_get: ({ id }) => {
+      const c = centers.find((x) => x.id === id);
+      if (!c) throw appError('local', 'That command center no longer exists.');
+      const tiles = c.tiles.flatMap(({ slot, channelId }) => {
+        const channel = channels.find((ch) => ch.id === channelId);
+        return channel ? [{ slot, channel }] : [];
+      });
+      return structuredClone({ ...c, tiles });
+    },
+    command_center_save: async ({ center }) => {
+      await wait(60);
+      const name = center.name.trim();
+      if (!name) throw appError('local', 'Give the command center a name.');
+      if ([...name].length > 80) throw appError('local', 'Command center names can be up to 80 characters.');
+      const slots = center.tiles.map((x) => x.slot);
+      if (center.tiles.length > 9 || new Set(slots).size !== slots.length || slots.some((x) => x < 0 || x > 8)) {
+        throw appError('local', 'A command center holds up to 9 tiles.');
+      }
+      const at = nowSec();
+      const tiles = [...center.tiles].sort((a, b) => a.slot - b.slot);
+      if (center.id != null) {
+        const c = centers.find((x) => x.id === center.id);
+        if (!c) throw appError('local', 'That command center no longer exists.');
+        Object.assign(c, { name, layoutStyle: center.layoutStyle, audible: center.audible, rail: structuredClone(center.rail), tiles, updatedUtc: at });
+        return c.id;
+      }
+      const id = nextCenterId++;
+      centers.push({ id, name, layoutStyle: center.layoutStyle, audible: center.audible, rail: structuredClone(center.rail), tiles, createdUtc: at, updatedUtc: at });
+      return id;
+    },
+    command_center_delete: ({ id }) => {
+      const i = centers.findIndex((x) => x.id === id);
+      if (i >= 0) centers.splice(i, 1);
+      return null;
+    },
+    ...feedsMock,
   };
 
   // `?mock=update`: a newer version is downloaded and waiting (rail dot, Settings → Updates card).

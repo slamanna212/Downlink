@@ -70,7 +70,8 @@ catch-up, playing row, links) · `--dl-on-accent #120A33` (text on accent fill, 
 - `--dl-titlebar-close` (`#E5484D`) + `--dl-on-titlebar-close`: the title bar's close button on hover only.
 - `--dl-scrollbar-thumb` (ink 22%) / `--dl-scrollbar-thumb-hover` (36%): overlay scrollbars (global.css).
 - `--dl-guide-focus` (`#2A3140`): the focused guide block (no ring).
-- `--dl-hero-scrim`: fades hero art into surface-0 (left, bottom, top). Home, Guide and Recordings heroes only.
+- `--dl-hero-scrim`: fades hero art into surface-0 (left, bottom, top). Guide and Recordings heroes only.
+- `--dl-art-hover` (ink 35%): the wash behind the play disc on a hovered or focused home continue card.
 - `--dl-player-scrim` / `--dl-player-top-scrim`: the player overlay's bottom and top scrims.
   `--dl-tile-scrim`: the guide mini player's control strip.
 - Programme art fallback (no picture): a radial + linear gradient tinted with the channel's logo palette
@@ -102,8 +103,8 @@ Hanken Grotesk 400/500/600/700 (UI), Geist Mono 400/500 (diagnostics, keys, URLs
 - Spacing 4 px base: xs 4 · sm 8 · md 12 · lg 16 · xl 24 (32, 40 for page padding).
 - Radius: 4 badges · 6 buttons, inputs, rows · 8–10 tiles, menus · 12 panels, modals, popovers.
   Round only for status dots and the scrub thumb.
-- Density (`theme.other.density`): channel row 44 / 64 / 88, guide row 48 / 64 / 96, logo 48×24 / 72×36 /
-  112×56, control 32 / 36 / 56 (compact / comfortable / 10-foot).
+- Density (`theme.other.density`): channel row 44 / 64 / 88, guide row 68 / 84 / 120, logo 48×24 / 72×36 /
+  112×56, guide logo 72×44 / 88×56 / 108×72 (bare, no plate), control 32 / 36 / 56 (compact / comfortable / 10-foot).
 
 ## 5. Focus and motion
 - Ring `--dl-focus-ring` (2 px accent + 6 px glow). On primary fills: 2 px surface gap + 2 px accent. On
@@ -143,7 +144,8 @@ Sizes: xs 28 · sm 32 · **md 36 (default)** · lg 44 (on video, empty states) �
 - **Badges** (20 px, 11/700 caps, radius 4): LIVE/REC = live tint + dot · CATCH-UP = accent tint +
   IconHistory · NEW/HD/4K/RADIO/PREMIERE/FINALE = outline (hairline 18%) text-2 · INTERRUPTED (recording stopped early) = warn
   tint 10% + warn text · content rating (`cert`, text as
-  broadcast, e.g. TV-14) = outline · DRM/REPEAT = surface-3, text-dim.
+  broadcast, e.g. TV-14) = outline · DRM/REPEAT/REPLAY = surface-3, text-dim · LIKELY LIVE (sports: live inferred
+  from a guide without LIVE flags) = outline + live dot.
 - **Episode labels** (`lib/episode.ts`): `S2 E5`, and `S2 E5 · Episode title` wherever a programme, recording or
   episode is listed (guide block time line, preview, channel rows, channel drawer, search, recordings, home, player).
 - **Details modal** (`features/info`, one instance in the shell, opened via `store/info`): 880 px, radius 12,
@@ -171,16 +173,28 @@ Sizes: xs 28 · sm 32 · **md 36 (default)** · lg 44 (on video, empty states) �
   under the strip (nothing interactive in it); other pages get it as its own row. Hidden in fullscreen and
   the mini window.
 - **Scrollbars**: overlay style everywhere: no track or arrows, 6 px thumb inset 3 px, 10 px and brighter on hover.
-- **Home**: 460 px hero for the first continue-watching item: programme art (or gradient) under
-  `--dl-hero-scrim`, caps label + search field top, then LIVE + logo + slot line, 72/800 title, episode line +
-  badges, two-line description, progress with minutes left, Watch live (primary) · From start · More info.
-  Then *Pick up where you left off* (16:9 art cards, tag top-left, 3 px progress), *On now in your favorites*
-  (96 px art header, logo plate on the edge, LIVE, progress, next), *Recently watched* (148 px logo tiles).
-  Four across from 1100 px.
+- **Home**: no hero. Page header (28/650 *Home* + search field, under the title bar strip), then
+  *Continue watching* (count, prev/next icon buttons when it overflows): an even row of 16:9 art cards,
+  four across from 1100 px (three from 700, else two), scroll-snapped and paged by the arrows, up to
+  nine. Card one is the last thing played. Art: badge top-left (LIVE, CATCH-UP, or a MOVIE / EPISODE /
+  RECORDING tag), channel logo bottom-left for live and catch-up, 3 px progress; hover or focus shows a
+  52 px accent play disc over `--dl-art-hover`. Title 15/600 and subtitle 13 text-dim below.
+  *Your sports* (SPORTS §6) next, up to nine time-first match cards three across from 1100 px. Then
+  *On now in your favorites* (96 px art header, logo plate on the edge, LIVE, progress, next), *Recently
+  watched* (148 px logo tiles).
+- **Sports match card** (time-first ticket, 84 px, surface-1): a 96 px time column on the left (on air:
+  LIVE / LIKELY / REPLAY badge over the time left, or "On today" for event channels; upcoming: start
+  time 19/650 over the day), then the programme title 15/600 (subtitle after a dot in text-2, REPLAY
+  badge when an upcoming broadcast is a replay) over a meta line (small channel logo, followed team or
+  series, session, channel). 2 px progress along the bottom while on air. When other channels carry
+  the event, a +N default button on the right opens *Choose a stream* (each channel with its logo,
+  "Listed in guide" / "Same event", quality badge); picking one plays it. On air plays; upcoming opens
+  the details modal. Settings → Sports reuses the card in its preview, grouped On now / Later today /
+  Tomorrow beside a 120 px label column, two across.
 - **Programme art** (`programme_art`): the guide's own `<icon>` first, then the server's programme details,
   then TMDB (backdrop before poster). The pick is cached per title in core; images in the image cache.
 - **Rail** 224 expanded / 68 collapsed / 96 10-foot. Same size on every route for a given density; it collapses only when the user toggles it. Order:
-  Search ⌘K, Home, Guide, Channels, Movies, Series, Recordings · Settings · source status dot.
+  Search ⌘K, Home, Guide, Channels, Movies, Series, Recordings, Command center · Settings · source status dot.
   Hide Movies/Series/Recordings when no source has the cap. Recordings uses a custom Tabler-rules glyph
   (`IconRecordings`: screen on a stand + filled record dot); the dot turns `--dl-live` (120 ms, instant under
   reduced motion) while anything records, on every route, and the accessible name/tooltip becomes
@@ -195,14 +209,15 @@ Sizes: xs 28 · sm 32 · **md 36 (default)** · lg 44 (on video, empty states) �
   Selection is remembered for the session (`store/viewState`).
 - **Channels**: group sidebar 220 + virtualised rows (logo 72×36 · number · name + badges · now + 2 px
   progress · next · catch-up days + fav). Playing row: accent wash, accent-text name, speaker icon.
-- **Guide**: 288 px hero (programme art under `--dl-hero-scrim`, follows focus after a 300 ms dwell): meta
+- **Guide**: 288 px hero (programme art under `--dl-hero-scrim`): meta
   line, 48/800 title, episode line, one-line description, primary (Watch live / Play from start / More info)
   + info and favorite icon buttons. Recording lives in the details modal and the right-click menu, not the
   hero. While something plays, a 384×216 mini player sits top-right in the hero (the art is masked around it)
-  with LIVE, a 2 px progress bar and hover controls (mute, mini window, fullscreen); focusing the playing
-  channel turns the primary into *Full screen* (OS fullscreen). Below: a 52 px toolbar (day stepper with
-  menu, Now, channel filter, 3/6/12/24 h). 40 px sticky time header · 200 px sticky channel column · 64 px
-  rows · red now line + time pill. Blocks: past+archive `--dl-guide-past` + history icon · past no archive
+  with LIVE and a 2 px progress bar for live playback, plus hover controls (mute, mini window, fullscreen).
+  The hero describes the active playback, and its primary action is *Full screen* (OS fullscreen).
+  With no active playback the hero follows grid focus after a 300 ms dwell. Below: a 52 px toolbar (day stepper with
+  menu, Now, channel filter, 3/6/12/24 h). 40 px sticky time header · 224 px sticky channel column · 84 px
+  rows (title, description line when present, time) · red now line + time pill. Blocks: past+archive `--dl-guide-past` + history icon · past no archive
   dashed, disabled text · now `--dl-guide-now` + 10% fill + 2 px bar · future `--dl-guide-future` ·
   scheduled red dot · focused = `--dl-guide-focus`, no ring.
 - **Player**: full-bleed video, top scrim + back pill top-left named after where the player was opened from
@@ -236,7 +251,11 @@ In 1.0 (PLAN §1.5, §4.11, D17).
   the view, two sit side by side, more reflow into a balanced grid with a short last row centred
   (3 = 2+1, 5 = 3+2, 7 = 3+2+2, 9 = 3×3). No empty slots; removing a tile closes the gap. Counts with a
   second arrangement also offer "featured", one large tile plus the rest: 3–4 = side column, 5 = bottom
-  strip, 6 and 8 = L border. Max 4 tiles (9 if hardware allows). 4 px gaps on `--dl-multiview-canvas`.
+  strip, 6 and 8 = L border. Two tiles also offer "picture in picture": the first fills the view and the
+  second floats bottom right over it (16:9, `max(15rem, 25%)` wide, 2×`xl` in from the right and 3×`xl` up from the bottom so it clears the
+  toolbar, square corners, `lg`
+  shadow); its native surface is raised above the main one, make main swaps them, and the main tile's
+  programme strip stops short of it. Max 4 tiles (9 if hardware allows). 4 px gaps on `--dl-multiview-canvas`.
   The canvas covers the whole view except the rects of tiles showing video (one SVG path with holes), so
   gaps, centred short rows and loading tiles never show the desktop through the transparent window.
 - One tile audible: AUDIO badge (accent tint) top-right; others show a muted icon. "Audio follows focus" on.
@@ -245,7 +264,7 @@ In 1.0 (PLAN §1.5, §4.11, D17).
 - Tile label pill top-left (`--dl-glass`, bare logo 48×24 with no plate, number, name). Programme + progress on scrim at bottom.
 - Hover / keyboard-focus actions centred: listen, make main, full screen, replace, remove (remove in live-text).
   Buttons sit on `--dl-tile-btn` (hover `--dl-tile-btn-hover`, pressed `--dl-tile-btn-pressed`) with a hairline.
-- Idle chrome: after `controlsIdleMs` without input the audio indicator, tile actions and toolbar
+- Idle chrome: after `controlsIdleMs` without input the audio indicator, label pill, programme strip, tile actions and toolbar
   fade out and the cursor hides; any mouse/key input brings them back. The toolbar stays while the pointer
   is on it or a picker is open.
 - Stream budget: picker footer only, "Uses 1 stream · 3 of 4 in use". The toolbar shows no count.
@@ -258,11 +277,48 @@ In 1.0 (PLAN §1.5, §4.11, D17).
   plate). Each row shows the programme on now under the name (12 px, dim).
 - Replace picker (tile action / stream-limit tile): same list, single pick, closes on pick; on-screen
   channels disabled with "Already in slot N".
-- Tiles never show subtitles or captions (the tile profile sets `sid=no`); make main to use them.
+- Tiles never show subtitles or captions (the tile profile sets `sid=no`); full screen to use them. Make main only swaps grid positions; no stream restarts.
 - Floating toolbar bottom centre: Add channel (N), layout segmented (icons; only when the count has more than
   one layout), audio-follows-focus switch, Exit (Esc).
 - Keys: 1–9 focus · A audio · Enter make main · F full screen · Del remove · N add channel · L cycle layout · Esc exit.
 - Entry: grid icon in the player control bar; "Add to multiview" in the channel context menu.
+
+### 9.1 Command center (docs/COMMAND_CENTER.md)
+- Multiview plus a right rail, `layout.commandRail` (320 px) on `--dl-surface-1` with a hairline left border.
+  The grid and the floating toolbar sit to its left. R or the toolbar button hides it.
+- Rail head: title (md, 650) and a subtle xs "Rank" button. Sections On screen / Also live / Up next with
+  12 px caps labels and a faint count.
+- Row: bare logo 48×24, title (sm, 600; the programme subtitle when there is one), meta line (xs, dim:
+  team or series · session · time), live / likely live / replay badge, a 2 px progress line while on air.
+  Row actions (sm icon buttons) appear on hover or keyboard focus over the badge. A pinned tile shows a 14 px
+  pin. The wall's focused tile is marked with a 2 px accent bar at the row's left (not a ring).
+- Empty sections show one dim sentence. Nothing followed: a sentence and a filled "Choose sports" button.
+- The built-in sports center is titled **My sports**. A saved center's rail head is its name plus a
+  dots menu (Rename, Delete in live text; delete asks in a modal, never a browser dialog). Sections
+  On screen (listen, remove) and Not on screen (swap, add), then Headlines.
+- **Headlines** (saved centers with news feeds): section head as the others plus a sm gear button
+  (Manage feeds). Rows: headline sm/550, two lines at most; meta xs dim "Source · 4 min ago"; hover
+  `--dl-row-focus`, focus ring; no link = disabled. Empty: one dim sentence and an xs default "Manage
+  feeds" button with an RSS icon.
+- **Ticker**: 36 px strip under the wall on `--dl-surface-1` with a hairline top border; a 12 px caps
+  "Headlines" label on `--dl-accent-tint`; items sm with an xs/650 dim source, separated by hairlines,
+  crawling right to left (paused on hover/focus; static under reduced motion). The toolbar sits above
+  it. Toolbar news button (subtle sm, pressed while shown) toggles it.
+- **Feed manager**: Mantine modal (lg). Help sentence, then Feed address + filled "Add feed"; lists
+  "In this command center" (refresh, detach) and "Your other feeds" (add, delete in danger) in hairline
+  boxes; a failing feed shows its last error in `--dl-warn`; a key icon marks an address with a secret.
+- Saving (multiview toolbar, before Exit): default sm "Save as command center" with a floppy icon on a
+  wall that was never saved; on a saved one, "Save changes" (only after a hand edit) and a subtle sm
+  "Save as new" icon button. The name dialog is a Mantine modal: Name field (80 characters), Cancel
+  (subtle) and Save (filled).
+- **Command center page** (`/command`, nav entry with `IconLayoutDashboard`; a regular page with the
+  nav rail): 28/650 title and one dim line, then a grid of cards (`minmax(15rem, 1fr)`, md gap). Card
+  (`CommandCenterCard`): surface-1, hairline-strong border, lg radius, min 9.5rem, hover surface-2,
+  pressed surface-3, focus ring; a 2.75rem preview row (up to four bare 48×24 logos, or a 24 px glyph on
+  a surface-3 square for built-ins), name (16/600), optional sm description (text-2), xs dim meta at
+  the bottom (tile count, games live). Saved cards carry the dots menu top-right, outside the card
+  button. My sports is always first. No saved centers: a "Saved" caps label and a dashed-border box
+  with a title, one sentence on saving from multiview and an "Open multiview" button.
 
 ## 10. Copy
 Sentence case; caps only in badges and 12 px labels. Errors: one sentence, cause if known, one action.

@@ -239,6 +239,8 @@ pub struct StatsSnapshot {
     pub rtx_upscale: Option<f64>,
     /// RTX HDR was requested for this video.
     pub rtx_hdr_requested: bool,
+    /// RTX HDR is on in the preferences but held off because the window is on an SDR monitor.
+    pub rtx_hdr_sdr_display: bool,
     /// RTX HDR is converting this SDR video to HDR: the filter tagged its output HDR, which it
     /// only does once the driver accepted the request. `None` unless requested and params known.
     pub rtx_hdr_active: Option<bool>,
@@ -531,7 +533,14 @@ struct Shared {
     state_since: Instant,
     file_loaded: bool,
     last_stats: Option<Instant>,
+    /// No audio output could be opened and mpv was switched to `ao=null`. Per session: the next
+    /// `play` (and one in-session retry) tries the real device again, so a transient failure (a
+    /// WASAPI endpoint busy or being reset during a zap) never leaves the app silent for good.
     audio_fell_back: bool,
+    /// When to try the real audio output again in this session.
+    audio_retry_at: Option<Instant>,
+    /// The in-session retry has been used.
+    audio_retried: bool,
     /// The user's audio choice for this session, and whether it still has to be restored on the
     /// file mpv just (re)loaded.
     audio_pick: Option<AudioPick>,
@@ -549,6 +558,8 @@ struct Shared {
     rtx_vf: String,
     /// mpv accepted `rtx_vf`.
     rtx_applied: bool,
+    /// [`crate::surface::display_hdr`] when the RTX filter was last evaluated.
+    display_hdr_seen: bool,
 }
 
 struct Inner {
@@ -641,6 +652,8 @@ const OBSERVED: &[(&str, i32)] = &[
     ("volume", ffi::FORMAT_DOUBLE),
     ("mute", ffi::FORMAT_FLAG),
     ("track-list", ffi::FORMAT_STRING),
+    // Logged on change only: shows in a bug report when (and whether) the audio output went away.
+    ("current-ao", ffi::FORMAT_STRING),
 ];
 
 impl Player {
@@ -692,6 +705,8 @@ impl Player {
                 file_loaded: false,
                 last_stats: None,
                 audio_fell_back: false,
+                audio_retry_at: None,
+                audio_retried: false,
                 audio_pick: None,
                 audio_pick_pending: false,
                 last_http_status: None,
@@ -702,6 +717,7 @@ impl Player {
                 output_size: (0, 0),
                 rtx_vf: String::new(),
                 rtx_applied: false,
+                display_hdr_seen: false,
             }),
             cv: Condvar::new(),
             stop: AtomicBool::new(false),
@@ -752,10 +768,14 @@ impl Player {
     /// applies from the next `play`.
     pub fn set_preferences(&self, prefs: Preferences) {
         crate::surface::set_hdr_output(prefs.hdr_output);
+        let engine = self.inner.eng();
         for (k, v) in prefs.live_options() {
-            if let Err(e) = self.inner.eng().set_property(&k, &v) {
+            if let Err(e) = engine.set_property(&k, &v) {
                 tracing::warn!("preference `{k}` not applied: {e}");
             }
+        }
+        if !prefs.performance_mode && self.preferences().performance_mode {
+            restore_option_defaults(&engine, crate::options::PERFORMANCE_OPTIONS);
         }
         if let Ok(mut p) = self.inner.prefs.lock() {
             *p = prefs;
@@ -823,6 +843,8 @@ impl Player {
         s.engine_failure = None;
         s.audio_pick = None;
         s.audio_pick_pending = false;
+        restore_audio_output(&self.inner, &mut s);
+        s.audio_retried = false;
         s.stats = Stats::default();
         go(
             &self.inner,
@@ -987,6 +1009,23 @@ impl Player {
 
 /// How long after the first frame the join latency keeps being measured.
 const JOIN_LAG_WINDOW: Duration = Duration::from_secs(5);
+
+/// After an audio output failed to open, how long to play silent before trying it once more.
+const AUDIO_RETRY_AFTER: Duration = Duration::from_secs(3);
+
+/// Undo an `ao=null` fallback: hand mpv the real output list again (setting `ao` reloads the audio
+/// chain on a playing file). No-op unless the session fell back.
+fn restore_audio_output(inner: &Inner, s: &mut Shared) {
+    s.audio_retry_at = None;
+    if !s.audio_fell_back {
+        return;
+    }
+    s.audio_fell_back = false;
+    match inner.eng().set_property("ao", options::AUDIO_OUTPUTS) {
+        Ok(()) => tracing::info!("retrying the audio output"),
+        Err(e) => tracing::warn!("could not restore the audio output: {e}"),
+    }
+}
 
 /// Inside the measuring window, while live and actually playing (a pause, an underrun or a user
 /// seek would be counted as latency), fold the current gap to the cache end into the join latency.
@@ -1155,7 +1194,9 @@ fn apply_rtx_filter(inner: &Inner, s: &mut Shared) {
 fn rtx_filter_for(inner: &Inner, s: &mut Shared, prefs: &Preferences, profile: Profile) {
     let caps = crate::gpu::video_caps();
     let scale = options::rtx_scale(s.video_size, s.output_size);
-    let vf = options::rtx_video_filter(prefs, profile, scale, caps.rtx_video);
+    let display_hdr = crate::surface::display_hdr();
+    s.display_hdr_seen = display_hdr;
+    let vf = options::rtx_video_filter(prefs, profile, scale, caps.rtx_video, display_hdr);
     if vf == s.rtx_vf {
         return;
     }
@@ -1299,11 +1340,20 @@ fn handle_event(inner: &Inner, ev: EngineEvent) {
                 s.decoder_codec = Some(codec);
             }
             if is_audio_open_failure(&text) && !s.audio_fell_back {
-                // No usable audio device (VM, headless): stop retrying it on every loadfile.
+                // No usable audio device right now (VM, headless, or a Windows endpoint that is
+                // busy or being reset): play silent instead of failing, then try again once in
+                // this session and again on the next play.
                 s.audio_fell_back = true;
+                if s.request.is_some() && !s.audio_retried {
+                    s.audio_retry_at = Some(Instant::now() + AUDIO_RETRY_AFTER);
+                }
+                note(
+                    inner,
+                    "audio output could not be opened; playing without sound".into(),
+                );
                 match inner.eng().set_property("ao", "null") {
                     Ok(()) => tracing::warn!(
-                        "no audio device available; continuing without sound (ao=null)"
+                        "audio output could not be opened; continuing without sound (ao=null)"
                     ),
                     Err(e) => tracing::warn!("could not switch to ao=null: {e}"),
                 }
@@ -1431,6 +1481,14 @@ fn handle_property(inner: &Inner, s: &mut Shared, name: &str, value: PropValue) 
             restore_audio_pick(inner, s);
             s.throttle.mark_dirty();
         }
+        ("current-ao", v) => {
+            let ao = if let PropValue::Str(t) = v {
+                t
+            } else {
+                "none".to_owned()
+            };
+            tracing::info!(ao = %ao, playing = s.request.is_some(), "audio output");
+        }
         ("hwdec-current", v) => {
             s.stats.hwdec = if let PropValue::Str(t) = v {
                 Some(t)
@@ -1498,6 +1556,17 @@ fn handle_property(inner: &Inner, s: &mut Shared, name: &str, value: PropValue) 
 fn tick(inner: &Inner) {
     let mut s = lock(inner);
     let now = Instant::now();
+    // The window moved to a monitor with HDR on/off (or HDR was toggled): RTX HDR follows.
+    if crate::surface::display_hdr() != s.display_hdr_seen {
+        apply_rtx_filter(inner, &mut s);
+        s.throttle.mark_dirty();
+    }
+    if let Some(t) = s.audio_retry_at
+        && now >= t
+    {
+        s.audio_retried = true;
+        restore_audio_output(inner, &mut s);
+    }
     if let Some(t) = s.retry_at
         && now >= t
     {
@@ -1615,6 +1684,13 @@ fn collect_stats(inner: &Inner, s: &Shared) -> StatsSnapshot {
         rtx_upscale,
         rtx_hdr_requested,
         rtx_hdr_active,
+        rtx_hdr_sdr_display: crate::gpu::video_caps().rtx_video
+            && cfg!(target_os = "windows")
+            && !crate::surface::display_hdr()
+            && match inner.prefs.lock() {
+                Ok(p) => options::rtx_hdr_wanted(&p),
+                Err(p) => options::rtx_hdr_wanted(&p.into_inner()),
+            },
         bit_depth: e
             .get_property("video-params/hw-pixelformat")
             .or_else(|| e.get_property("video-params/pixelformat"))
@@ -1670,6 +1746,9 @@ fn supervise_engine_death(inner: &Arc<Inner>) {
         match rebuild_engine(inner) {
             Ok(()) => {
                 let mut s = lock(inner);
+                // The new engine starts with the real audio outputs.
+                s.audio_fell_back = false;
+                s.audio_retry_at = None;
                 note(inner, format!("engine restarted (crash id {crash_id})"));
                 if replay {
                     go(
@@ -1707,9 +1786,33 @@ fn supervise_engine_death(inner: &Arc<Inner>) {
     );
 }
 
+/// Put the given options back to mpv's own defaults (read from `option-info`, so no default is
+/// hard-coded and a newer mpv's defaults are honoured).
+fn restore_option_defaults(engine: &Engine, options: &[(&str, &str)]) {
+    for (k, _) in options {
+        let Some(default) = engine.get_property(&format!("option-info/{k}/default-value")) else {
+            tracing::warn!("no default for mpv option `{k}`");
+            continue;
+        };
+        if let Err(e) = engine.set_property(k, &default) {
+            tracing::warn!("could not restore `{k}`: {e}");
+        }
+    }
+}
+
 fn rebuild_engine(inner: &Arc<Inner>) -> Result<(), PlayerError> {
     let (loaded, opts) = &inner.recipe;
+    // Volume and mute live on the engine: a multiview tile (or the main player while a tile has the
+    // audio) is muted, and a fresh engine would come back audible next to the audible slot.
+    let (volume, muted) = {
+        let s = lock(inner);
+        (s.stats.volume, s.stats.muted)
+    };
     let engine = Arc::new(Engine::new(loaded, opts)?);
+    if let Some(v) = volume {
+        let _ = engine.set_property("volume", &v.to_string());
+    }
+    let _ = engine.set_property("mute", if muted { "yes" } else { "no" });
     if let Err(e) = engine.request_log_messages("warn") {
         tracing::warn!("could not request mpv log messages: {e}");
     }
@@ -1722,6 +1825,11 @@ fn rebuild_engine(inner: &Arc<Inner>) -> Result<(), PlayerError> {
     };
     for (k, v) in prefs.live_options() {
         let _ = engine.set_property(&k, &v);
+    }
+    // The recipe holds the options from start-up, which may include a performance mode turned
+    // off since.
+    if !prefs.performance_mode {
+        restore_option_defaults(&engine, crate::options::PERFORMANCE_OPTIONS);
     }
     // The new engine has no `vf`; the replayed `loadfile` re-applies the RTX chain.
     {

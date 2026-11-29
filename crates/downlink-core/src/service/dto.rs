@@ -1,6 +1,8 @@
 //! DTOs crossing the IPC boundary. Field names follow `apps/ui/src/api/types.ts` (the UI owns that
 //! contract); everything is camelCase and all timestamps are UTC epoch seconds.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -88,6 +90,7 @@ pub struct GroupDto {
     pub source_id: i64,
     pub name: String,
     pub channel_count: i64,
+    pub position: i64,
     /// Same value as `channel_count` (the newer UI contract calls it `count`).
     pub count: i64,
 }
@@ -210,6 +213,8 @@ pub enum CatalogChange {
     Recordings,
     SyncComplete,
     Sources,
+    /// `sports_match` was rebuilt.
+    Sports,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -236,6 +241,7 @@ pub struct TaskProgress {
 pub enum Event {
     CatalogUpdated(CatalogUpdated),
     TaskProgress(TaskProgress),
+    FeedsUpdated(FeedsUpdated),
 }
 
 impl Event {
@@ -244,8 +250,44 @@ impl Event {
         match self {
             Self::CatalogUpdated(_) => "catalog://updated",
             Self::TaskProgress(_) => "task://progress",
+            Self::FeedsUpdated(_) => "feeds://updated",
         }
     }
+}
+
+/// `feeds://updated`: these feeds gained or changed items (docs/COMMAND_CENTER.md §6.2).
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FeedsUpdated {
+    pub feed_ids: Vec<i64>,
+}
+
+/// A user-added news feed. `url` is the address as entered, or with its credential masked when
+/// it carried one (the full address then lives in the keychain). `lastError` is redacted.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct FeedDto {
+    pub id: i64,
+    pub url: String,
+    pub has_secret: bool,
+    pub title: Option<String>,
+    pub site_url: Option<String>,
+    pub last_fetch_utc: Option<i64>,
+    pub last_ok_utc: Option<i64>,
+    pub last_error: Option<String>,
+    pub item_count: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct FeedItemDto {
+    pub feed_id: i64,
+    pub guid: String,
+    pub title: String,
+    pub link: Option<String>,
+    pub summary: Option<String>,
+    /// Publish time, or first-seen time when the feed gave none.
+    pub published_utc: i64,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -325,6 +367,20 @@ pub struct ProgrammeHitDto {
 pub struct SearchDto {
     pub channels: Vec<ChannelDto>,
     pub programmes: Vec<ProgrammeHitDto>,
+    /// Movies and series whose title matches.
+    pub vod: Vec<VodHitDto>,
+}
+
+/// A movie or series in the global search.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VodHitDto {
+    pub id: i64,
+    /// `movie` or `series`.
+    pub kind: &'static str,
+    pub title: String,
+    pub year: Option<i64>,
+    pub poster: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -462,6 +518,14 @@ pub struct VodCategoryDto {
     pub name: String,
     pub count: i64,
     pub count_pending: bool,
+}
+
+/// A page of the VOD browse grid. `total` is the number of matching titles, when known.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VodPageDto<T> {
+    pub items: Vec<T>,
+    pub total: Option<i64>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -610,4 +674,170 @@ pub struct RecordingRuleDto {
     pub channel_name: String,
     pub kind: &'static str,
     pub schedule: String,
+}
+
+// ---- Sports ---------------------------------------------------------------------------------
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SportsCatalogDto {
+    pub leagues: Vec<SportsLeagueDto>,
+    /// `race`, `qualifying`, `practice`, `shows`.
+    pub sessions: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SportsLeagueDto {
+    pub key: String,
+    pub name: String,
+    /// `team` | `motorsport`.
+    pub kind: String,
+    /// Motorsport group key; null for team leagues.
+    pub group: Option<String>,
+    /// `football` | `basketball` | `hockey` | `baseball` | `soccer` | `motorsport` | `other`.
+    pub sport: String,
+    pub teams: Vec<SportsTeamDto>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SportsTeamDto {
+    pub key: String,
+    pub name: String,
+    pub short: String,
+    pub abbr: String,
+}
+
+/// The `sports.follow` document. Keys the catalog no longer knows are kept but ignored.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SportsFollowDto {
+    #[serde(default = "sports_follow_version")]
+    pub version: u32,
+    #[serde(default)]
+    pub include_replays: bool,
+    #[serde(default)]
+    pub leagues: BTreeMap<String, SportsLeagueFollowDto>,
+    #[serde(default)]
+    pub series: BTreeMap<String, SportsSeriesFollowDto>,
+    /// Command center ranking, best first: `league:team` for a team, the league or series key for
+    /// "all games" / a series. Anything followed but not listed ranks after, in catalog order.
+    #[serde(default)]
+    pub priority: Vec<String>,
+}
+
+fn sports_follow_version() -> u32 {
+    1
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SportsLeagueFollowDto {
+    /// Empty = all games.
+    #[serde(default)]
+    pub teams: Vec<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SportsSeriesFollowDto {
+    #[serde(default)]
+    pub sessions: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SportsMatchDto {
+    pub channel: ChannelDto,
+    /// Null for channel-name matches.
+    pub programme: Option<ProgrammeDto>,
+    pub league: String,
+    pub league_name: String,
+    /// Matched team keys (followed or not).
+    pub teams: Vec<String>,
+    /// The subset of `teams` the user follows.
+    pub followed_teams: Vec<String>,
+    /// Motorsport only.
+    pub session: Option<String>,
+    pub live: bool,
+    /// Live was inferred because the guide never sets LIVE flags ("likely live").
+    pub live_inferred: bool,
+    /// `programme` | `channel`.
+    pub source: String,
+    pub score: i64,
+    /// Event channels only: the start time read from the channel name, when it has one.
+    pub event_start_utc: Option<i64>,
+    /// Other channels showing the same event, best first (docs/SPORTS.md §5.1).
+    pub alternates: Vec<ChannelDto>,
+}
+
+// ---- saved command centers (docs/COMMAND_CENTER.md §6) -------------------------------------------
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CommandCenterTileDto {
+    pub slot: i64,
+    pub channel: ChannelDto,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CommandCenterDto {
+    pub id: i64,
+    pub name: String,
+    /// `grid` | `featured` | `pip`.
+    pub layout_style: String,
+    /// The slot that plays sound.
+    pub audible: i64,
+    /// Opaque JSON object owned by the UI (feed panels: `{ "feeds": [{ "id": … }] }`).
+    pub rail: Value,
+    /// Visible tiles in slot order; tiles whose channel is hidden or gone are left out.
+    pub tiles: Vec<CommandCenterTileDto>,
+    pub created_utc: i64,
+    pub updated_utc: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CommandCenterSummaryDto {
+    pub id: i64,
+    pub name: String,
+    /// Tiles whose channel is still visible.
+    pub tile_count: i64,
+    /// Up to four visible channel ids in slot order, for a preview.
+    pub channel_ids: Vec<i64>,
+    pub updated_utc: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CommandCenterTileSaveDto {
+    pub slot: i64,
+    pub channel_id: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CommandCenterSaveDto {
+    /// None creates a new center.
+    #[serde(default)]
+    pub id: Option<i64>,
+    pub name: String,
+    #[serde(default = "default_layout_style")]
+    pub layout_style: String,
+    #[serde(default)]
+    pub audible: i64,
+    #[serde(default = "empty_object")]
+    pub rail: Value,
+    #[serde(default)]
+    pub tiles: Vec<CommandCenterTileSaveDto>,
+}
+
+fn default_layout_style() -> String {
+    "grid".into()
+}
+
+fn empty_object() -> Value {
+    Value::Object(Default::default())
 }

@@ -1,12 +1,16 @@
 // Multiview layouts (DESIGN.md §9). The grid follows the number of tiles on screen: one tile fills the
 // view, two sit side by side, more reflow into a balanced grid. Counts that also have a "featured"
-// arrangement (one large tile plus smaller ones) offer it as an option. Pure helpers so the maths is testable.
+// arrangement (one large tile plus smaller ones) offer it as an option, and two tiles can also be
+// picture-in-picture (one fills the view, the other floats bottom right over it). Pure helpers so the
+// maths is testable.
 
-export type LayoutStyle = 'grid' | 'featured';
+export type LayoutStyle = 'grid' | 'featured' | 'pip';
 
 export interface GridArea {
   gridColumn: string;
   gridRow: string;
+  /** Floats over the other tiles (the picture-in-picture mini player); its size comes from CSS. */
+  floating?: boolean;
 }
 
 export interface LayoutSpec {
@@ -23,6 +27,7 @@ const area = (c0: number, c1: number, r0: number, r1: number): GridArea => ({
 
 /** Layout styles that exist for `count` tiles; 'grid' always comes first. */
 export function stylesFor(count: number): LayoutStyle[] {
+  if (count === 2) return ['grid', 'pip'];
   return [3, 4, 5, 6, 8].includes(count) ? ['grid', 'featured'] : ['grid'];
 }
 
@@ -81,10 +86,20 @@ function featured(count: number): LayoutSpec {
   };
 }
 
+/** Picture-in-picture: both tiles take the one cell; the second floats over the first. */
+function pip(): LayoutSpec {
+  return {
+    gridTemplateColumns: '1fr',
+    gridTemplateRows: '1fr',
+    areas: [area(1, 2, 1, 2), { ...area(1, 2, 1, 2), floating: true }],
+  };
+}
+
 /** Grid template and per-position placement for `count` tiles; falls back to 'grid' when `style` does not exist. */
 export function layoutFor(count: number, style: LayoutStyle): LayoutSpec {
   const n = Math.max(1, count);
-  return style === 'featured' && stylesFor(n).includes('featured') ? featured(n) : grid(n);
+  if (style === 'grid' || !stylesFor(n).includes(style)) return grid(n);
+  return style === 'pip' ? pip() : featured(n);
 }
 
 /** Next style for `L`, cycling through the ones available. */

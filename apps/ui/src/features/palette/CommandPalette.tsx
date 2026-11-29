@@ -17,9 +17,11 @@ import {
   IconSearch,
   IconStethoscope,
   IconLayoutSidebar,
+  IconTrophy,
+  IconLayoutDashboard,
 } from '@tabler/icons-react';
 import { invoke } from '../../api/ipc';
-import { useCaps, useSources } from '../../api/queries';
+import { useCaps, useCommandCenters, useSources } from '../../api/queries';
 import { dl } from '../../theme';
 import { Icon } from '../../components/Icon/Icon';
 import { useUiStore } from '../../store/ui';
@@ -37,6 +39,7 @@ export function CommandPalette() {
   const navigate = useNavigate();
   const { caps } = useCaps();
   const sources = useSources();
+  const centers = useCommandCenters();
   const density = useUiStore((s) => s.density);
   const setDensity = useUiStore((s) => s.setDensity);
   const railPref = useUiStore((s) => s.railPref);
@@ -65,12 +68,19 @@ export function CommandPalette() {
       mk(`p${p.id}`, p.title ?? '', () => activateProgramme(p, channel, navigate), IconCalendarTime, `${channel.name} · ${dayLabel(p.startUtc)} ${formatClock(p.startUtc)}`),
     );
 
+    const vodActions = (q ? results.data?.vod ?? [] : []).map((v) =>
+      mk(`v${v.kind}${v.id}`, v.title, go(`/${v.kind === 'movie' ? 'movies' : 'series'}/${v.id}`), v.kind === 'movie' ? IconMovie : IconDeviceTv, v.year ? String(v.year) : undefined),
+    );
+
     const goActions = [
       mk('go-home', t('nav.home'), go('/'), IconHome),
       mk('go-channels', t('nav.channels'), go('/channels'), IconListDetails),
       mk('go-guide', t('nav.guide'), go('/guide'), IconCalendarTime),
       ...(caps.vod ? [mk('go-movies', t('nav.movies'), go('/movies'), IconMovie), mk('go-series', t('nav.series'), go('/series'), IconDeviceTv)] : []),
       ...(caps.dvr ? [mk('go-rec', t('nav.recordings'), go('/recordings'), IconCircle)] : []),
+      mk('go-command', t('nav.commandCenter'), go('/command'), IconLayoutDashboard),
+      mk('go-sports-command', t('palette.sportsCommand'), go('/multiview/sports'), IconTrophy),
+      ...(centers.data ?? []).map((c) => mk(`go-center-${c.id}`, t('palette.commandCenter', { name: c.name }), go(`/multiview/c/${c.id}`), IconLayoutDashboard)),
     ].filter((a) => match(a.label ?? ''));
 
     const actionItems = [
@@ -82,6 +92,7 @@ export function CommandPalette() {
     const settingsItems = [
       mk('s-sources', t('settings.sources'), go('/settings/sources'), IconPlugConnected),
       mk('s-playback', t('settings.playback'), go('/settings/playback'), IconPlayerPlay),
+      mk('s-sports', t('settings.sports'), go('/settings/sports'), IconTrophy),
       mk('s-appearance', t('settings.appearance'), go('/settings/appearance'), IconPalette),
       mk('s-updates', t('settings.updates'), go('/settings/updates'), IconRefresh),
       mk('s-about', t('settings.about'), go('/settings/about'), IconStethoscope),
@@ -91,12 +102,13 @@ export function CommandPalette() {
     const groups: SpotlightActionGroupData[] = [
       { group: t('palette.group.channels'), actions: channelActions },
       { group: t('palette.group.programmes'), actions: progActions },
+      { group: t('palette.group.vod'), actions: vodActions },
       { group: t('palette.group.go'), actions: goActions },
       { group: t('palette.group.actions'), actions: [...seeAll, ...actionItems] },
       { group: t('palette.group.settings'), actions: settingsItems },
     ];
     return groups.filter((g) => g.actions.length > 0);
-  }, [q, results.data, caps.vod, caps.dvr, navigate, sources.data, density, setDensity, railPref, setRailPref]);
+  }, [q, results.data, caps.vod, caps.dvr, navigate, sources.data, centers.data, density, setDensity, railPref, setRailPref]);
 
   return (
     <Spotlight

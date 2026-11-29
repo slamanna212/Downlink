@@ -3,8 +3,10 @@
 pub mod auth;
 pub mod catalog;
 pub mod catchup;
+pub mod command;
 pub mod epg;
 pub mod error;
+pub mod feeds;
 pub mod hls;
 pub mod http;
 pub mod images;
@@ -15,6 +17,7 @@ pub mod redact;
 pub mod service;
 pub mod sessions;
 pub mod source;
+pub mod sports;
 pub mod store;
 pub mod sync;
 pub mod tls;

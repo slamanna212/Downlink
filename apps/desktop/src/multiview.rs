@@ -355,8 +355,12 @@ impl Multiview {
         }
     }
 
-    pub async fn tile_channel(&self, slot: u32) -> Option<i64> {
-        lock(&self.shared).status.get(&slot).map(|s| s.channel_id)
+    /// Put a tile's surface above the other video surfaces (picture-in-picture). Slot 0 is the
+    /// main player's surface and is raised by the caller.
+    pub async fn raise(&self, slot: u32) {
+        if let Some(t) = self.tiles.lock().await.get(&slot) {
+            lock(&t.surface).raise();
+        }
     }
 
     /// Dev driver: (slot, position, dropped frames) per tile.

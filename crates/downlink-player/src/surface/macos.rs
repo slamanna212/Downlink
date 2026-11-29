@@ -79,6 +79,7 @@ struct State {
     gl_view: Retained<AnyObject>,
     gl_context: Retained<AnyObject>,
     superview: Retained<AnyObject>,
+    webview: Retained<AnyObject>,
     render: RefCell<Option<RenderContext>>,
     loader: Box<GlLoader>,
     gl_get: Option<GlGetIntegerv>,
@@ -292,7 +293,7 @@ impl VideoSurface for MacSurface {
             let swap_interval: i32 = 0;
             let _: () = msg_send![&*gl_context, setValues: &swap_interval, forParameter: 222isize];
 
-            // Below the webview, same container. Tiles never overlap each other.
+            // Below the webview, same container. Overlapping layouts restack with `raise`.
             let superview: Retained<AnyObject> = msg_send![&*webview, superview];
             let _: () = msg_send![
                 &*superview,
@@ -362,6 +363,7 @@ impl VideoSurface for MacSurface {
                         gl_view,
                         gl_context,
                         superview,
+                        webview,
                         render: RefCell::new(Some(rc)),
                         loader,
                         gl_get,
@@ -415,6 +417,28 @@ impl VideoSurface for MacSurface {
                 let _: () = msg_send![&*st.gl_context, update];
             }
         });
+    }
+
+    fn raise(&self) {
+        let slot = self.slot;
+        let frames = self.frames.clone();
+        (self.dispatch)(Box::new(move || {
+            with_slot_state(slot, |st| {
+                // SAFETY: messages to retained views on the main thread. Re-adding a subview of the
+                // same superview only moves it in the subview order: directly below the webview,
+                // so above every other video view.
+                unsafe {
+                    let _: () = msg_send![
+                        &*st.superview,
+                        addSubview: &*st.gl_view,
+                        positioned: NS_WINDOW_BELOW,
+                        relativeTo: &*st.webview
+                    ];
+                    let _: () = msg_send![&*st.gl_context, update];
+                }
+            });
+            draw(slot, &frames, true);
+        }));
     }
 
     fn set_visible(&self, visible: bool) {

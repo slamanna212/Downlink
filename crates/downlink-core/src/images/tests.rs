@@ -435,3 +435,89 @@ fn decode_reservations_scale_with_decoded_pixels() {
     assert_eq!(codec_allocation_mib(800 * 450 * 3), 5);
     assert_eq!(codec_allocation_mib(64 * MIB), MAX_DECODE_MIB);
 }
+
+async fn prepare(bytes: Vec<u8>) -> Result<EncodedImages> {
+    let pipeline = IMAGE_PIPELINES.acquire().await.unwrap();
+    prepare_image(bytes, pipeline)
+        .await
+        .map(|(images, _)| images)
+}
+
+fn decoded(images: &EncodedImages, size: ImageSize) -> DynamicImage {
+    let (_, bytes, ext) = images.iter().find(|(s, _, _)| *s == size).unwrap();
+    assert_eq!(*ext, "png", "SVG logos keep their transparency");
+    image::load_from_memory(bytes).unwrap()
+}
+
+#[tokio::test]
+async fn svg_logos_are_rendered_to_both_sizes() {
+    let svg = "\u{feff}<?xml version=\"1.0\"?>\n<svg xmlns=\"http://www.w3.org/2000/svg\" \
+               viewBox=\"0 0 200 100\" width=\"20\" height=\"10\">\
+               <rect x=\"0\" y=\"0\" width=\"100\" height=\"100\" fill=\"#ff0000\"/></svg>";
+    let images = prepare(svg.as_bytes().to_vec()).await.unwrap();
+    let detail = decoded(&images, ImageSize::Detail);
+    // A vector is rendered to fit the Detail box even when its nominal size is tiny.
+    assert_eq!((detail.width(), detail.height()), (512, 256));
+    let px = detail.to_rgba8();
+    assert_eq!(px.get_pixel(10, 128).0, [255, 0, 0, 255]);
+    assert_eq!(
+        px.get_pixel(500, 128).0[3],
+        0,
+        "unpainted area stays transparent"
+    );
+    let grid = decoded(&images, ImageSize::Grid);
+    assert_eq!((grid.width(), grid.height()), (160, 80));
+}
+
+#[tokio::test]
+async fn svg_never_reads_files_or_oversized_embedded_pictures() {
+    let dir = tempfile::tempdir().unwrap();
+    let local = dir.path().join("secret.png");
+    std::fs::write(&local, png(10, 10, false)).unwrap();
+    let file_ref = format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" \
+         width=\"10\" height=\"10\"><image width=\"10\" height=\"10\" xlink:href=\"{}\"/></svg>",
+        local.display()
+    );
+    let images = prepare(file_ref.into_bytes()).await.unwrap();
+    let px = decoded(&images, ImageSize::Detail).to_rgba8();
+    assert!(px.pixels().all(|p| p.0[3] == 0), "a local file was drawn");
+
+    let embed = |w: u32| {
+        let data =
+            base64::Engine::encode(&base64::engine::general_purpose::STANDARD, png(w, 1, false));
+        format!(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" \
+             width=\"10\" height=\"10\"><image width=\"10\" height=\"10\" \
+             preserveAspectRatio=\"none\" xlink:href=\"data:image/png;base64,{data}\"/></svg>"
+        )
+    };
+    let drawn = |svg: String| async move {
+        let images = prepare(svg.into_bytes()).await.unwrap();
+        decoded(&images, ImageSize::Detail)
+            .to_rgba8()
+            .pixels()
+            .any(|p| p.0[3] != 0)
+    };
+    assert!(drawn(embed(64)).await, "a small embedded picture is drawn");
+    assert!(
+        !drawn(embed(MAX_SVG_EMBED_DIMENSION + 1)).await,
+        "an oversized embedded picture is skipped"
+    );
+}
+
+#[tokio::test]
+async fn xml_that_is_not_svg_is_still_rejected() {
+    let error = prepare(b"<?xml version=\"1.0\"?><rss></rss>".to_vec())
+        .await
+        .unwrap_err();
+    assert_eq!(
+        error.message,
+        "That image is not in a format Downlink can show."
+    );
+    let error = prepare(b"<svg this is not svg".to_vec()).await.unwrap_err();
+    assert_eq!(
+        error.message,
+        "That image is not in a format Downlink can show."
+    );
+}
