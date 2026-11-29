@@ -23,7 +23,7 @@ use windows_sys::Win32::Devices::Display::{
     DISPLAYCONFIG_SOURCE_DEVICE_NAME, DisplayConfigGetDeviceInfo, GetDisplayConfigBufferSizes,
     QDC_ONLY_ACTIVE_PATHS, QueryDisplayConfig,
 };
-use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
+use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows_sys::Win32::Graphics::Gdi::{
     BLACK_BRUSH, ClientToScreen, GetMonitorInfoW, GetStockObject, HBRUSH, HMONITOR,
     MONITOR_DEFAULTTONEAREST, MONITORINFO, MONITORINFOEXW, MonitorFromWindow,
@@ -31,11 +31,11 @@ use windows_sys::Win32::Graphics::Gdi::{
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, IsIconic, IsWindowVisible, MA_NOACTIVATE,
-    RegisterClassW, SW_HIDE, SWP_NOACTIVATE, SWP_NOOWNERZORDER, SWP_SHOWWINDOW, SetWindowPos,
-    ShowWindow, WM_DISPLAYCHANGE, WM_MOUSEACTIVATE, WM_MOVE, WM_SETTINGCHANGE, WM_SHOWWINDOW,
-    WM_SIZE, WM_WINDOWPOSCHANGED, WNDCLASSW, WS_CLIPCHILDREN, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
-    WS_POPUP,
+    CreateWindowExW, DefWindowProcW, DestroyWindow, GetClientRect, IsIconic, IsWindowVisible,
+    MA_NOACTIVATE, RegisterClassW, SW_HIDE, SWP_NOACTIVATE, SWP_NOOWNERZORDER, SWP_SHOWWINDOW,
+    SetWindowPos, ShowWindow, WM_DISPLAYCHANGE, WM_MOUSEACTIVATE, WM_MOVE, WM_NCACTIVATE,
+    WM_SETTINGCHANGE, WM_SHOWWINDOW, WM_SIZE, WM_WINDOWPOSCHANGED, WNDCLASSW, WS_CLIPCHILDREN,
+    WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_POPUP,
 };
 
 use super::{MainThreadDispatch, SurfaceBounds, VideoSurface};
@@ -84,7 +84,14 @@ fn sync() {
     unsafe {
         let shown = IsWindowVisible(main as HWND) != 0 && IsIconic(main as HWND) == 0;
         for e in list {
-            match e.bounds {
+            let mut client: RECT = std::mem::zeroed();
+            let clipped = if GetClientRect(main as HWND, &mut client) != 0 {
+                e.bounds
+                    .and_then(|b| clip_to_client(b, client.right, client.bottom))
+            } else {
+                e.bounds
+            };
+            match clipped {
                 Some(b) if shown && e.visible && b.w > 0 && b.h > 0 => {
                     let mut pt = POINT { x: b.x, y: b.y };
                     ClientToScreen(main as HWND, &mut pt);
@@ -107,6 +114,28 @@ fn sync() {
     }
     SYNCING.store(false, Ordering::Relaxed);
     refresh_display_hdr(false);
+}
+
+/// Intersect a video rect with the main window's client area (`cw` x `ch`, origin 0,0). The popup
+/// is a separate top-level window behind the main one, so any part outside the client area is
+/// drawn over the desktop as a black box. That happens while the UI's bounds are stale, e.g. just
+/// after leaving fullscreen, when the last report is still the fullscreen size. `None` when
+/// nothing is left.
+fn clip_to_client(b: SurfaceBounds, cw: i32, ch: i32) -> Option<SurfaceBounds> {
+    let x0 = b.x.max(0);
+    let y0 = b.y.max(0);
+    let x1 = (i64::from(b.x) + i64::from(b.w)).min(i64::from(cw));
+    let y1 = (i64::from(b.y) + i64::from(b.h)).min(i64::from(ch));
+    if x1 <= i64::from(x0) || y1 <= i64::from(y0) {
+        return None;
+    }
+    Some(SurfaceBounds {
+        x: x0,
+        y: y0,
+        w: (x1 - i64::from(x0)) as u32,
+        h: (y1 - i64::from(y0)) as u32,
+        scale: b.scale,
+    })
 }
 
 /// Re-check whether the main window's monitor has HDR on: only when the window changed monitor,
@@ -222,6 +251,12 @@ unsafe extern "system" fn main_subclass(
     _id: usize,
     _data: usize,
 ) -> LRESULT {
+    // The window is frameless (tao keeps WS_CAPTION and hides it via WM_NCCALCSIZE). On
+    // activation changes the default WM_NCACTIVATE handler repaints the non-client frame, which
+    // can draw the stock "Downlink" caption over the top of the window, e.g. when a fullscreen
+    // window loses focus to another monitor. lParam -1 tells DefWindowProc not to repaint the
+    // non-client area; tao only reads wParam, so focus tracking is unchanged.
+    let lparam = if msg == WM_NCACTIVATE { -1 } else { lparam };
     // SAFETY: forwarding the message we were given to the next handler in the chain.
     let r = unsafe { DefSubclassProc(hwnd, msg, wparam, lparam) };
     if matches!(msg, WM_WINDOWPOSCHANGED | WM_MOVE | WM_SIZE | WM_SHOWWINDOW) {
@@ -388,7 +423,36 @@ impl VideoSurface for WindowsSurface {
 
 #[cfg(test)]
 mod tests {
-    use super::advanced_color_is_hdr;
+    use super::{SurfaceBounds, advanced_color_is_hdr, clip_to_client};
+
+    fn b(x: i32, y: i32, w: u32, h: u32) -> SurfaceBounds {
+        SurfaceBounds {
+            x,
+            y,
+            w,
+            h,
+            scale: 1.0,
+        }
+    }
+
+    #[test]
+    fn clip_keeps_rect_inside_client() {
+        assert_eq!(
+            clip_to_client(b(10, 20, 300, 200), 1280, 720),
+            Some(b(10, 20, 300, 200))
+        );
+        // Stale fullscreen bounds after leaving fullscreen.
+        assert_eq!(
+            clip_to_client(b(0, 0, 3840, 2160), 1280, 720),
+            Some(b(0, 0, 1280, 720))
+        );
+        assert_eq!(
+            clip_to_client(b(-50, -10, 200, 100), 1280, 720),
+            Some(b(0, 0, 150, 90))
+        );
+        assert_eq!(clip_to_client(b(1300, 0, 200, 100), 1280, 720), None);
+        assert_eq!(clip_to_client(b(0, 0, 200, 100), 0, 0), None);
+    }
 
     #[test]
     fn advanced_color_bits() {
