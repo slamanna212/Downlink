@@ -355,10 +355,6 @@ impl Multiview {
         }
     }
 
-    pub async fn tile_channel(&self, slot: u32) -> Option<i64> {
-        lock(&self.shared).status.get(&slot).map(|s| s.channel_id)
-    }
-
     /// Dev driver: (slot, position, dropped frames) per tile.
     #[cfg(feature = "e2e")]
     pub async fn positions(&self) -> Vec<(u32, Option<f64>, Option<i64>, u64)> {

@@ -218,25 +218,6 @@ pub async fn multiview_set_audio(state: State<'_, AppState>, slot: u32) -> CmdRe
     Ok(())
 }
 
-/// "Make main": the tile's channel moves to the main player and the main channel to the tile.
-#[tauri::command]
-pub async fn multiview_make_main(state: State<'_, AppState>, slot: u32) -> CmdResult<()> {
-    let pb = state.playback().await?;
-    let mv = multiview(&pb)?;
-    let Some(tile_ch) = mv.tile_channel(slot).await else {
-        return Ok(());
-    };
-    let main_ch = pb.channel_id();
-    pb.play_channel(tile_ch).await?;
-    match main_ch {
-        Some(c) => mv.set_tile(slot, c, Some(tile_ch)).await,
-        None => {
-            mv.remove_tile(slot, Some(tile_ch)).await;
-            Ok(())
-        }
-    }
-}
-
 /// Tile rect in physical pixels (window client coordinates). Slot 0 uses `set_video_bounds`.
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]

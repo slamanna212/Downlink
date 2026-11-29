@@ -289,7 +289,7 @@ function Tile(p: TileProps) {
           )}
           <div className={classes.actions}>
             {!p.audible && <DLIconButton label={t('multiview.listen')} icon={IconVolume} variant="overlay" size="md" onClick={p.onListen} />}
-            {p.slot !== 0 && <DLIconButton label={t('multiview.makeMain')} icon={IconSquareRoundedArrowUp} variant="overlay" size="md" onClick={p.onMakeMain} />}
+            {p.position !== 0 && <DLIconButton label={t('multiview.makeMain')} icon={IconSquareRoundedArrowUp} variant="overlay" size="md" onClick={p.onMakeMain} />}
             <DLIconButton label={t('multiview.fullScreen')} icon={IconArrowsMaximize} variant="overlay" size="md" onClick={p.onFullScreen} />
             <Popover opened={p.pickerOpen} onChange={p.onPickerChange} width={360} position="bottom" trapFocus withinPortal shadow="lg">
               <Popover.Target>
@@ -403,9 +403,15 @@ export function MultiviewScreen({ children, sideWidth = 0, bottomInset = 0, tool
     }
     return m;
   }, [mv.tiles, mainChannel, player.state, player.error]);
-  // The grid follows the tiles on screen, in slot order (the main player first); holes left by a
-  // removed tile close up. With nothing playing, one empty slot 0 offers the picker.
-  const order = useMemo(() => [...tiles.keys()].sort((a, b) => a - b), [tiles]);
+  // The grid follows the tiles on screen, in slot order (the main player first) unless "make main"
+  // rearranged them; holes left by a removed tile close up. With nothing playing, one empty slot 0
+  // offers the picker. "Make main" only swaps grid positions: every stream keeps playing.
+  const [arrangement, setArrangement] = useState<number[]>([]);
+  const order = useMemo(() => {
+    const kept = arrangement.filter((slot) => tiles.has(slot));
+    const added = [...tiles.keys()].filter((slot) => !kept.includes(slot)).sort((a, b) => a - b);
+    return [...kept, ...added];
+  }, [arrangement, tiles]);
   const shown = order.length ? order : [0];
   const styles = stylesFor(shown.length);
   const [style, setStyle] = useState<LayoutStyle>(initialStyle);
@@ -506,7 +512,15 @@ export function MultiviewScreen({ children, sideWidth = 0, bottomInset = 0, tool
     },
     [audioFollows, tiles, mv.audible, listen_],
   );
-  const makeMain = useCallback((slot: number) => void invoke('multiview_make_main', { slot }).catch(notifyError), []);
+  const makeMain = useCallback(
+    (slot: number) => {
+      const i = order.indexOf(slot);
+      if (i <= 0) return;
+      const first = order[0] ?? slot;
+      setArrangement(order.map((s, j) => (j === 0 ? slot : j === i ? first : s)));
+    },
+    [order],
+  );
   const remove = useCallback((slot: number) => void invoke('multiview_remove_tile', { slot }), []);
   const removeByUser = useCallback(
     (slot: number) => {
@@ -543,10 +557,12 @@ export function MultiviewScreen({ children, sideWidth = 0, bottomInset = 0, tool
   const exit = useCallback(() => void navigate(mainChannel != null ? '/player' : '/channels', { replace: true }), [navigate, mainChannel]);
   const fullScreen = useCallback(
     async (slot: number) => {
-      if (slot !== 0) await invoke('multiview_make_main', { slot }).catch(notifyError);
+      // Leaving multiview stops every tile, so only the chosen channel moves to the main player.
+      const id = tiles.get(slot)?.channelId;
+      if (slot !== 0 && id != null && (await playChannel(id)) != null) return;
       exit();
     },
-    [exit],
+    [exit, tiles],
   );
 
   useEffect(() => {
@@ -563,7 +579,7 @@ export function MultiviewScreen({ children, sideWidth = 0, bottomInset = 0, tool
         const slot = order[Number(e.key) - 1];
         if (slot != null) focus(slot);
       } else if (e.key === 'a' || e.key === 'A') listen_(focused);
-      else if (e.key === 'Enter' && focused !== 0) makeMain(focused);
+      else if (e.key === 'Enter' && order.indexOf(focused) > 0) makeMain(focused);
       else if (e.key === 'f' || e.key === 'F') void fullScreen(focused);
       else if ((e.key === 'Delete' || e.key === 'Backspace') && focused !== 0) removeByUser(focused);
       else if (e.key === 'n' || e.key === 'N') setAddOpen(true);

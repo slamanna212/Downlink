@@ -273,7 +273,7 @@ In 1.0 (PLAN §1.5, §4.11, D17).
   plate). Each row shows the programme on now under the name (12 px, dim).
 - Replace picker (tile action / stream-limit tile): same list, single pick, closes on pick; on-screen
   channels disabled with "Already in slot N".
-- Tiles never show subtitles or captions (the tile profile sets `sid=no`); make main to use them.
+- Tiles never show subtitles or captions (the tile profile sets `sid=no`); full screen to use them. Make main only swaps grid positions; no stream restarts.
 - Floating toolbar bottom centre: Add channel (N), layout segmented (icons; only when the count has more than
   one layout), audio-follows-focus switch, Exit (Esc).
 - Keys: 1–9 focus · A audio · Enter make main · F full screen · Del remove · N add channel · L cycle layout · Esc exit.

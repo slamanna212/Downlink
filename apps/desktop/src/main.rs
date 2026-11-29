@@ -155,7 +155,6 @@ macro_rules! handlers {
             commands::player::multiview_set_tile,
             commands::player::multiview_remove_tile,
             commands::player::multiview_set_audio,
-            commands::player::multiview_make_main,
             commands::player::multiview_set_bounds,
             commands::player::multiview_exit,
             commands::settings::get_settings,

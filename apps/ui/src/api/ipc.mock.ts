@@ -610,16 +610,6 @@ export function createMockBackend(): Backend {
       emit('multiview://state', mvState());
       return null;
     },
-    multiview_make_main: ({ slot }) => {
-      const t = mvTiles.get(slot);
-      if (!t) return null;
-      const main = player.channelId;
-      impl.play_channel({ channelId: t.channelId });
-      if (main != null) mvTiles.set(slot, { ...t, channelId: main });
-      else mvTiles.delete(slot);
-      emit('multiview://state', mvState());
-      return null;
-    },
     multiview_set_bounds: () => null,
     multiview_exit: () => {
       mvTiles.clear();
