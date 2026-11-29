@@ -92,6 +92,26 @@ describe('sports command center', () => {
     expect(within(slot).getByRole('button', { name: /Add channel/ })).toBeInTheDocument();
   });
 
+  it('plays the main player again when it was stopped on a live game', async () => {
+    // Player on a followed game -> Home (stops it; the backend keeps the channel id) -> the wall.
+    // Slot 0 must start again instead of keeping the stopped channel as a dead tile.
+    const backend = recording();
+    setBackend(backend);
+    await invoke('sports_follow_set', { follow: mockSportsFollow(true) });
+    const first = renderAt('/multiview/sports');
+    await waitFor(() => expect(sent(backend, 'play_channel')).toHaveLength(1));
+    const game = (sent(backend, 'play_channel')[0]!.args as { channelId: number }).channelId;
+    await waitFor(() => expect(sent(backend, 'multiview_set_tile')).toHaveLength(3));
+    first.unmount();
+    await invoke('player_command', { command: { kind: 'stop' } });
+    expect(await invoke('get_player_state', {})).toMatchObject({ state: 'Stopped', mode: 'live', channelId: game });
+    backend.calls.length = 0;
+
+    renderAt('/multiview/sports');
+    await waitFor(() => expect(sent(backend, 'play_channel')).toHaveLength(1));
+    await waitFor(() => expect(sent(backend, 'multiview_set_tile')).toHaveLength(3));
+  });
+
   it('stops every tile when leaving', async () => {
     const backend = recording();
     setBackend(backend);

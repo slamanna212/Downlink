@@ -478,7 +478,8 @@ export function createMockBackend(): Backend {
     player_command: ({ command }) => {
       if (command.kind === 'pause') setPlayer({ state: 'Paused' });
       else if (command.kind === 'resume') setPlayer({ state: 'Playing' });
-      else if (command.kind === 'stop') setPlayer({ ...idleState(), state: 'Stopped' });
+      // Like the real backend, a stop keeps the last channel (and mode).
+      else if (command.kind === 'stop') setPlayer({ ...idleState(), state: 'Stopped', mode: player.mode, channelId: player.channelId });
       else if (command.kind === 'setVolume') setPlayer({ volume: command.volume });
       else if (command.kind === 'setMuted') setPlayer({ muted: command.muted });
       else if ((command.kind === 'seekTo' || command.kind === 'seekBy') && player.mode === 'live') {
