@@ -1802,7 +1802,17 @@ fn restore_option_defaults(engine: &Engine, options: &[(&str, &str)]) {
 
 fn rebuild_engine(inner: &Arc<Inner>) -> Result<(), PlayerError> {
     let (loaded, opts) = &inner.recipe;
+    // Volume and mute live on the engine: a multiview tile (or the main player while a tile has the
+    // audio) is muted, and a fresh engine would come back audible next to the audible slot.
+    let (volume, muted) = {
+        let s = lock(inner);
+        (s.stats.volume, s.stats.muted)
+    };
     let engine = Arc::new(Engine::new(loaded, opts)?);
+    if let Some(v) = volume {
+        let _ = engine.set_property("volume", &v.to_string());
+    }
+    let _ = engine.set_property("mute", if muted { "yes" } else { "no" });
     if let Err(e) = engine.request_log_messages("warn") {
         tracing::warn!("could not request mpv log messages: {e}");
     }
