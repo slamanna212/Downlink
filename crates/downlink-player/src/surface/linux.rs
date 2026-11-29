@@ -488,7 +488,7 @@ impl VideoSurface for LinuxSurface {
             vbox.pack_start(&overlay, true, true, 0);
             overlay.show_all();
         } else {
-            // Under the webview: index 0 is drawn first. Tiles never overlap each other.
+            // Under the webview: index 0 is drawn first. Overlapping layouts restack with `raise`.
             overlay.add_overlay(&glarea);
             overlay.reorder_overlay(&glarea, 0);
             glarea.show();
@@ -539,6 +539,28 @@ impl VideoSurface for LinuxSurface {
         self.with_state(move |st| {
             st.bounds.set(Some(b));
             apply_bounds(st, b);
+        });
+    }
+
+    fn raise(&self) {
+        self.with_state(|st| match &st.video {
+            Video::GlArea { glarea, .. } => {
+                // Topmost overlay, then the webview back above it.
+                st.overlay.reorder_overlay(glarea, -1);
+                if let Some(webview) = st
+                    .overlay
+                    .children()
+                    .into_iter()
+                    .find(|c| c.type_().name().contains("WebView"))
+                {
+                    st.overlay.reorder_overlay(&webview, -1);
+                }
+                glarea.queue_render();
+            }
+            Video::Subsurface { surface, toplevel } => {
+                surface.raise();
+                toplevel.queue_draw();
+            }
         });
     }
 

@@ -786,7 +786,7 @@ pub struct CommandCenterTileDto {
 pub struct CommandCenterDto {
     pub id: i64,
     pub name: String,
-    /// `grid` | `featured`.
+    /// `grid` | `featured` | `pip`.
     pub layout_style: String,
     /// The slot that plays sound.
     pub audible: i64,

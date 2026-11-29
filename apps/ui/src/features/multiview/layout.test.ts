@@ -4,7 +4,7 @@ import { gridRows, layoutFor, nextStyle, stylesFor } from './layout';
 describe('multiview layout', () => {
   it('offers a featured option only where one exists', () => {
     expect(stylesFor(1)).toEqual(['grid']);
-    expect(stylesFor(2)).toEqual(['grid']);
+    expect(stylesFor(2)).toEqual(['grid', 'pip']);
     expect(stylesFor(3)).toEqual(['grid', 'featured']);
     expect(stylesFor(4)).toEqual(['grid', 'featured']);
     expect(stylesFor(7)).toEqual(['grid']);
@@ -44,10 +44,21 @@ describe('multiview layout', () => {
     expect(layoutFor(8, 'featured').areas).toHaveLength(8);
   });
 
+  it('floats the second of two tiles over the first in picture-in-picture', () => {
+    const spec = layoutFor(2, 'pip');
+    expect(spec.gridTemplateColumns).toBe('1fr');
+    expect(spec.areas).toEqual([
+      { gridColumn: '1 / 2', gridRow: '1 / 2' },
+      { gridColumn: '1 / 2', gridRow: '1 / 2', floating: true },
+    ]);
+    expect(layoutFor(3, 'pip')).toEqual(layoutFor(3, 'grid'));
+    expect(nextStyle('grid', stylesFor(2))).toBe('pip');
+  });
+
   it('every layout has one distinct area per tile', () => {
     for (let n = 1; n <= 9; n++) {
       for (const s of stylesFor(n)) {
-        const areas = layoutFor(n, s).areas.map((a) => `${a.gridColumn}|${a.gridRow}`);
+        const areas = layoutFor(n, s).areas.map((a) => `${a.gridColumn}|${a.gridRow}|${a.floating ? 1 : 0}`);
         expect(new Set(areas).size).toBe(n);
       }
     }
@@ -55,6 +66,7 @@ describe('multiview layout', () => {
 
   it('falls back to grid where featured does not exist', () => {
     expect(layoutFor(2, 'featured')).toEqual(layoutFor(2, 'grid'));
+    expect(layoutFor(4, 'pip')).toEqual(layoutFor(4, 'grid'));
   });
 
   it('cycles styles', () => {

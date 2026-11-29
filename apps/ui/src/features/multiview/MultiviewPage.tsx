@@ -10,6 +10,7 @@ import {
   IconLayoutSidebarRight,
   IconMaximize,
   IconMinimize,
+  IconPictureInPicture,
   IconPlus,
   IconReplace,
   IconSquareRoundedArrowUp,
@@ -39,7 +40,7 @@ import { SaveCenterControls } from '../command/SaveCenterControls';
 import { layoutFor, nextStyle, stylesFor, type GridArea, type LayoutStyle } from './layout';
 import classes from './Multiview.module.css';
 
-const STYLE_ICON = { grid: IconLayoutGrid, featured: IconLayoutSidebarRight } as const;
+const STYLE_ICON = { grid: IconLayoutGrid, featured: IconLayoutSidebarRight, pip: IconPictureInPicture } as const;
 
 const EMPTY: MultiviewState = { tiles: [], audible: 0, maxTiles: 4, streamLimit: null };
 
@@ -68,7 +69,8 @@ export const SHOWS_VIDEO = new Set(['Buffering', 'Playing', 'Paused']);
  * The window is transparent so the native video surfaces under the webview show through. Anything
  * opaque in the webview covers them, so the canvas is one SVG path: the whole view minus a hole per
  * tile that has video (`data-hole`). Gaps, centred short rows and loading tiles get the canvas;
- * the desktop never shows through.
+ * the desktop never shows through. A hole inside another (the picture-in-picture mini player over the
+ * main tile) is left out: even-odd filling would paint it back in.
  */
 function useCanvasPath(rootRef: React.RefObject<HTMLDivElement | null>, layoutKey: string) {
   const [d, setD] = useState('');
@@ -78,8 +80,9 @@ function useCanvasPath(rootRef: React.RefObject<HTMLDivElement | null>, layoutKe
     const measure = () => {
       const r = root.getBoundingClientRect();
       let path = `M0 0H${r.width}V${r.height}H0Z`;
-      root.querySelectorAll<HTMLElement>('[data-hole]').forEach((el) => {
-        const b = el.getBoundingClientRect();
+      const holes = [...root.querySelectorAll<HTMLElement>('[data-hole]')].map((el) => el.getBoundingClientRect());
+      const inside = (a: DOMRect, b: DOMRect) => a !== b && a.left >= b.left && a.top >= b.top && a.right <= b.right && a.bottom <= b.bottom;
+      holes.filter((b) => !holes.some((o) => inside(b, o))).forEach((b) => {
         path += `M${b.left - r.left} ${b.top - r.top}h${b.width}v${b.height}h${-b.width}Z`;
       });
       setD(path);
@@ -91,6 +94,24 @@ function useCanvasPath(rootRef: React.RefObject<HTMLDivElement | null>, layoutKe
     return () => ro.disconnect();
   }, [rootRef, layoutKey]);
   return d;
+}
+
+/** The floating tile (picture-in-picture mini player): its grid position (-1 when none), the slot to
+ *  raise once it shows video, and its channel. */
+function floatingTile(areas: GridArea[], shown: number[], tiles: Map<number, MultiviewTile>) {
+  const position = areas.findIndex((a) => a.floating);
+  const slot = position >= 0 ? shown[position] : undefined;
+  const tile = slot != null ? tiles.get(slot) : undefined;
+  const shows = !!tile && tile.failure == null && SHOWS_VIDEO.has(tile.state);
+  return { position, raise: shows ? slot : undefined, channelId: tile ? tile.channelId : null };
+}
+
+/** Puts `slot`'s native video surface above the others while it is set; again when its channel changes. */
+function useRaiseSurface(slot: number | undefined, channelId: number | null) {
+  useEffect(() => {
+    if (slot == null) return;
+    void invoke('multiview_raise', { slot }).catch(() => undefined);
+  }, [slot, channelId]);
 }
 
 type PickerTab = 'favourites' | 'recent' | 'all';
@@ -197,6 +218,8 @@ interface TileProps {
   /** 0-based place in the reflowed grid; labels and the 1–9 keys use it. */
   position: number;
   area: GridArea;
+  /** A floating tile (picture-in-picture mini player) sits over this one's bottom-right corner. */
+  underFloat: boolean;
   tile: MultiviewTile | undefined;
   channel: Channel | undefined;
   focused: boolean;
@@ -220,7 +243,7 @@ interface TileProps {
 function Tile(p: TileProps) {
   const ref = useRef<HTMLDivElement | null>(null);
   // Slot 0 is the main player's surface; tiles position their own.
-  useVideoBounds(ref, !!p.tile && p.tile.failure == null, p.slot, `${p.area.gridColumn}|${p.area.gridRow}`);
+  useVideoBounds(ref, !!p.tile && p.tile.failure == null, p.slot, `${p.area.gridColumn}|${p.area.gridRow}|${p.area.floating ? 1 : 0}`);
   const failed = p.tile?.state === 'Failed';
   const loading = p.tile && ['Resolving', 'Connecting', 'Buffering'].includes(p.tile.state);
   const hole = !!p.tile && p.tile.failure == null && SHOWS_VIDEO.has(p.tile.state);
@@ -228,7 +251,9 @@ function Tile(p: TileProps) {
     <div
       ref={ref}
       className={classes.tile}
-      style={p.area}
+      style={{ gridColumn: p.area.gridColumn, gridRow: p.area.gridRow }}
+      data-floating={p.area.floating || undefined}
+      data-under-float={p.underFloat || undefined}
       data-active={p.focused || undefined}
       data-audible={(p.audible && !!p.tile) || undefined}
       data-empty={!p.tile || undefined}
@@ -412,7 +437,7 @@ export function MultiviewScreen({ children, sideWidth = 0, bottomInset = 0, tool
     const added = [...tiles.keys()].filter((slot) => !kept.includes(slot)).sort((a, b) => a - b);
     return [...kept, ...added];
   }, [arrangement, tiles]);
-  const shown = order.length ? order : [0];
+  const shown = useMemo(() => (order.length ? order : [0]), [order]);
   const styles = stylesFor(shown.length);
   const [style, setStyle] = useState<LayoutStyle>(initialStyle);
   const changeStyle = useCallback(
@@ -605,6 +630,11 @@ export function MultiviewScreen({ children, sideWidth = 0, bottomInset = 0, tool
     return `${slot}:${x && x.failure == null && SHOWS_VIDEO.has(x.state) ? 1 : 0}`;
   })].join('|');
   const canvas = useCanvasPath(rootRef, `${layoutKey}|${sideWidth}|${bottomInset}`);
+  // Picture-in-picture: the mini player's native surface overlaps the main one, so put it on top.
+  // Again whenever its tile starts showing video (a surface made or remade since sits wherever its
+  // platform puts new ones).
+  const float = useMemo(() => floatingTile(spec.areas, shown, tiles), [spec.areas, shown, tiles]);
+  useRaiseSurface(float.raise, float.channelId);
   const api: MultiviewApi = { tiles, focused, audible: mv.audible, maxTiles: mv.maxTiles, loaded: mv.loaded, budget, assignTile, remove, listen: listen_, focus, style, setStyle };
 
   return (
@@ -628,6 +658,7 @@ export function MultiviewScreen({ children, sideWidth = 0, bottomInset = 0, tool
               slot={slot}
               position={position}
               area={spec.areas[position] ?? { gridColumn: 'auto', gridRow: 'auto' }}
+              underFloat={float.position > 0 && position === 0}
               tile={tile}
               channel={tile ? byId.get(tile.channelId) : undefined}
               focused={focused === slot}

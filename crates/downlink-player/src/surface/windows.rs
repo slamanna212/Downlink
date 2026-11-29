@@ -73,7 +73,8 @@ fn update(hwnd: isize, f: impl FnOnce(&mut Entry)) {
     }
 }
 
-/// Re-position every popup behind the main window. Main thread only.
+/// Re-position every popup behind the main window. Main thread only. Each popup goes directly
+/// below the main window in list order, so the last entry ends up on top of the others.
 fn sync() {
     let main = MAIN.load(Ordering::Relaxed);
     if main == 0 || SYNCING.swap(true, Ordering::Relaxed) {
@@ -408,6 +409,23 @@ impl VideoSurface for WindowsSurface {
                 update(child, |e| e.visible = visible);
                 sync();
             }
+        }));
+    }
+
+    fn raise(&self) {
+        let child = self.child;
+        (self.dispatch)(Box::new(move || {
+            if child == 0 {
+                return;
+            }
+            {
+                let mut list = entries();
+                if let Some(i) = list.iter().position(|e| e.hwnd == child) {
+                    let e = list.remove(i);
+                    list.push(e);
+                }
+            }
+            sync();
         }));
     }
 

@@ -355,6 +355,14 @@ impl Multiview {
         }
     }
 
+    /// Put a tile's surface above the other video surfaces (picture-in-picture). Slot 0 is the
+    /// main player's surface and is raised by the caller.
+    pub async fn raise(&self, slot: u32) {
+        if let Some(t) = self.tiles.lock().await.get(&slot) {
+            lock(&t.surface).raise();
+        }
+    }
+
     /// Dev driver: (slot, position, dropped frames) per tile.
     #[cfg(feature = "e2e")]
     pub async fn positions(&self) -> Vec<(u32, Option<f64>, Option<i64>, u64)> {

@@ -47,6 +47,9 @@ pub trait VideoSurface {
     fn rebind(&self, _engine: Arc<crate::engine::Engine>) {}
     fn set_bounds(&self, bounds: SurfaceBounds);
     fn set_visible(&self, visible: bool);
+    /// Put this surface on top of the other video surfaces (still under the webview), for layouts
+    /// where surfaces overlap (multiview picture-in-picture). Default: no-op.
+    fn raise(&self) {}
     /// Tear down the surface and free the render context.
     fn detach(&mut self);
 }

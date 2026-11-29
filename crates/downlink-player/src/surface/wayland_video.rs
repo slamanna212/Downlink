@@ -452,6 +452,8 @@ pub(crate) struct SubsurfaceVideo {
     sync: Arc<Sync>,
     thread: Option<JoinHandle<()>>,
     subsurface: WlSubsurface,
+    /// The window's `wl_surface`, for restacking (`raise`).
+    parent: WlSurface,
 }
 
 impl SubsurfaceVideo {
@@ -535,6 +537,7 @@ impl SubsurfaceVideo {
         let parent_id = unsafe { ObjectId::from_ptr(WlSurface::interface(), parent.cast()) }
             .map_err(|_| "parent is not a wl_surface".to_owned())?;
         let parent = WlSurface::from_id(&conn, parent_id).map_err(|e| e.to_string())?;
+        let parent_handle = parent.clone();
 
         let surface = compositor.create_surface(&qh, ());
         let region = compositor.create_region(&qh, ());
@@ -598,6 +601,7 @@ impl SubsurfaceVideo {
                 sync,
                 thread: Some(thread),
                 subsurface,
+                parent: parent_handle,
             }),
             Ok(Err(e)) => {
                 let _ = thread.join();
@@ -622,6 +626,12 @@ impl SubsurfaceVideo {
         // Position is parent state: it applies on GTK's next commit of the window.
         self.subsurface.set_position(g.x, g.y);
         self.sync.poke(|s| s.geometry = g);
+    }
+
+    /// Directly below the window again, so above every other video subsurface. Parent state: it
+    /// applies on GTK's next commit of the window.
+    pub(crate) fn raise(&self) {
+        self.subsurface.place_below(&self.parent);
     }
 
     pub(crate) fn set_visible(&self, visible: bool) {

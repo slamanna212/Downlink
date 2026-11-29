@@ -246,6 +246,21 @@ pub async fn multiview_set_bounds(
     Ok(())
 }
 
+/// Put one slot's video surface on top of the others (multiview picture-in-picture: the mini
+/// player overlaps the main one). Slot 0 is the main player.
+#[tauri::command]
+pub async fn multiview_raise(state: State<'_, AppState>, slot: u32) -> CmdResult<()> {
+    if slot == 0 {
+        if let Some(s) = state.surface().await {
+            s.raise();
+        }
+        return Ok(());
+    }
+    let pb = state.playback().await?;
+    multiview(&pb)?.raise(slot).await;
+    Ok(())
+}
+
 /// Leave multiview: every tile's stream stops (rule 6); the main player keeps playing.
 #[tauri::command]
 pub async fn multiview_exit(state: State<'_, AppState>) -> CmdResult<()> {

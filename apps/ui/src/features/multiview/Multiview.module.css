@@ -4,6 +4,10 @@
   position: absolute;
   inset: 0;
   overflow: hidden;
+
+  --mv-pip-width: max(15rem, 25%); /* resolved against the tile's grid cell, i.e. the whole view */
+  --mv-pip-inset-x: calc(2 * var(--mantine-spacing-xl)); /* mini player: in from the right edge */
+  --mv-pip-inset-y: calc(3 * var(--mantine-spacing-xl)); /* and up from the bottom, clear of the toolbar */
 }
 
 .root[data-idle] { cursor: none; }
@@ -40,6 +44,23 @@
 
 .tile[data-empty],
 .tile[data-failed] { background: var(--dl-multiview-canvas); }
+
+/* Picture-in-picture mini player: bottom right over the main tile, 16:9, a quarter of the view wide.
+   Over the main tile's video, so it gets the canvas whenever it shows no video of its own. */
+.tile[data-floating] {
+  z-index: 1;
+  place-self: end;
+  width: var(--mv-pip-width);
+  aspect-ratio: 16 / 9;
+  margin: 0 var(--mv-pip-inset-x) var(--mv-pip-inset-y) 0;
+  /* Square corners: the native surface under it is a plain rectangle. */
+  box-shadow: var(--mantine-shadow-lg);
+}
+
+.tile[data-floating]:not([data-hole]) { background: var(--dl-multiview-canvas); }
+
+/* The main tile's programme strip stops short of the mini player. */
+.tile[data-under-float] .programme { right: calc(var(--mv-pip-width) + var(--mv-pip-inset-x) + var(--mantine-spacing-lg)); }
 
 /* The active tile carries no ring, border or wash in any state. */
 
@@ -184,7 +205,11 @@
   padding: var(--mantine-spacing-lg) var(--mantine-spacing-sm) var(--mantine-spacing-sm);
   background: var(--dl-scrim);
   pointer-events: none;
+  transition: opacity 240ms ease;
 }
+
+/* Idle: the programme title and progress fade with the rest of the chrome. */
+.root[data-idle] .tile:not([data-picker]) .programme { opacity: 0; }
 
 .programmeTitle {
   overflow: hidden;

@@ -856,7 +856,7 @@ export interface CommandCenterTile {
 export interface CommandCenter {
   id: number;
   name: string;
-  layoutStyle: 'grid' | 'featured';
+  layoutStyle: 'grid' | 'featured' | 'pip';
   /** The slot that plays sound. */
   audible: number;
   rail: CommandCenterRail;
@@ -880,7 +880,7 @@ export interface CommandCenterSave {
   id: number | null;
   /** Trimmed, 1–80 characters. */
   name: string;
-  layoutStyle: 'grid' | 'featured';
+  layoutStyle: 'grid' | 'featured' | 'pip';
   audible: number;
   rail: CommandCenterRail;
   /** At most 9, unique slots 0..8. */

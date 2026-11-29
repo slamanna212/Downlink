@@ -108,6 +108,7 @@ export interface Commands {
   multiview_remove_tile: { args: { slot: number }; result: null };
   multiview_set_audio: { args: { slot: number }; result: null };
   multiview_set_bounds: { args: VideoBounds & { slot: number; seq?: number }; result: null };
+  multiview_raise: { args: { slot: number }; result: null };
   multiview_exit: { args: Record<string, never>; result: null };
   get_update_status: { args: Record<string, never>; result: UpdateStatus };
   set_update_channel: { args: { channel: UpdateChannel }; result: UpdateStatus };

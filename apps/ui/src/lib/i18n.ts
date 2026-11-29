@@ -165,6 +165,7 @@ export const en = {
   'multiview.layout': 'Layout (L)',
   'multiview.layout.grid': 'Even grid',
   'multiview.layout.featured': 'One large, others small',
+  'multiview.layout.pip': 'Picture in picture',
   'multiview.audioFollows': 'Audio follows focus',
   'multiview.exit': 'Exit',
   'multiview.full': 'Multiview is full.',

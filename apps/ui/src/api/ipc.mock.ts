@@ -611,6 +611,7 @@ export function createMockBackend(): Backend {
       return null;
     },
     multiview_set_bounds: () => null,
+    multiview_raise: () => null,
     multiview_exit: () => {
       mvTiles.clear();
       mvAudible = 0;

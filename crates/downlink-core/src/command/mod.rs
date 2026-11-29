@@ -16,7 +16,7 @@ pub const MAX_SLOT: i64 = 8;
 pub const MAX_TILES: usize = 9;
 /// Upper bound on the serialized rail document.
 pub const RAIL_MAX_BYTES: usize = 64 * 1024;
-pub const LAYOUT_STYLES: [&str; 2] = ["grid", "featured"];
+pub const LAYOUT_STYLES: [&str; 3] = ["grid", "featured", "pip"];
 
 /// A save request that passed validation.
 #[derive(Debug, Clone, PartialEq, Eq)]

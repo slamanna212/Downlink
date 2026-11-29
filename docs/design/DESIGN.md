@@ -251,7 +251,11 @@ In 1.0 (PLAN §1.5, §4.11, D17).
   the view, two sit side by side, more reflow into a balanced grid with a short last row centred
   (3 = 2+1, 5 = 3+2, 7 = 3+2+2, 9 = 3×3). No empty slots; removing a tile closes the gap. Counts with a
   second arrangement also offer "featured", one large tile plus the rest: 3–4 = side column, 5 = bottom
-  strip, 6 and 8 = L border. Max 4 tiles (9 if hardware allows). 4 px gaps on `--dl-multiview-canvas`.
+  strip, 6 and 8 = L border. Two tiles also offer "picture in picture": the first fills the view and the
+  second floats bottom right over it (16:9, `max(15rem, 25%)` wide, 2×`xl` in from the right and 3×`xl` up from the bottom so it clears the
+  toolbar, square corners, `lg`
+  shadow); its native surface is raised above the main one, make main swaps them, and the main tile's
+  programme strip stops short of it. Max 4 tiles (9 if hardware allows). 4 px gaps on `--dl-multiview-canvas`.
   The canvas covers the whole view except the rects of tiles showing video (one SVG path with holes), so
   gaps, centred short rows and loading tiles never show the desktop through the transparent window.
 - One tile audible: AUDIO badge (accent tint) top-right; others show a muted icon. "Audio follows focus" on.
@@ -260,7 +264,7 @@ In 1.0 (PLAN §1.5, §4.11, D17).
 - Tile label pill top-left (`--dl-glass`, bare logo 48×24 with no plate, number, name). Programme + progress on scrim at bottom.
 - Hover / keyboard-focus actions centred: listen, make main, full screen, replace, remove (remove in live-text).
   Buttons sit on `--dl-tile-btn` (hover `--dl-tile-btn-hover`, pressed `--dl-tile-btn-pressed`) with a hairline.
-- Idle chrome: after `controlsIdleMs` without input the audio indicator, tile actions and toolbar
+- Idle chrome: after `controlsIdleMs` without input the audio indicator, label pill, programme strip, tile actions and toolbar
   fade out and the cursor hides; any mouse/key input brings them back. The toolbar stays while the pointer
   is on it or a picker is open.
 - Stream budget: picker footer only, "Uses 1 stream · 3 of 4 in use". The toolbar shows no count.
