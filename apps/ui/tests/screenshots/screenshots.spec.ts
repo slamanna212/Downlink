@@ -16,7 +16,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 async function open(page: Page, path: string) {
-  await page.goto(`${path}${path.includes('?') ? '&' : '?'}mock=showcase`);
+  await page.goto(path.includes('mock=') ? path : `${path}${path.includes('?') ? '&' : '?'}mock=showcase`);
   await page.waitForLoadState('networkidle');
   // Dev-only stand-ins for the libmpv surface; the real app has video there.
   await page.addStyleTag({ content: '[class*="_devVideo_"], [class*="_miniDev_"] { display: none !important; }' });
@@ -118,4 +118,26 @@ test('multiview, one large and two stacked', async ({ page }) => {
 test('recordings', async ({ page }) => {
   await open(page, '/recordings');
   await shoot(page, 'recordings');
+});
+
+test('sports command center', async ({ page }) => {
+  await open(page, '/multiview/sports?mock=sports');
+  const tiles = page.locator('[role=group][aria-label^="Slot"]');
+  await expect(tiles.first()).toBeVisible();
+  await page.waitForTimeout(1500); // auto-fill settles
+  await page.mouse.move(1, 500);
+  await page.waitForTimeout(300);
+  await fakeVideo(page, '[role=group][aria-label^="Slot"]', [videoFrame(2), videoFrame(3), videoFrame(1), videoFrame(4)]);
+  await shoot(page, 'sports-command');
+});
+
+test('command center with news feed', async ({ page }) => {
+  await open(page, '/multiview/c/1?mock=sports');
+  const tiles = page.locator('[role=group][aria-label^="Slot"]');
+  await expect(tiles.first()).toBeVisible();
+  await page.waitForTimeout(1500);
+  await page.mouse.move(1, 500);
+  await page.waitForTimeout(300);
+  await fakeVideo(page, '[role=group][aria-label^="Slot"]', [videoFrame(1), videoFrame(2), videoFrame(3), videoFrame(4)]);
+  await shoot(page, 'command-center');
 });

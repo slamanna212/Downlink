@@ -44,8 +44,9 @@ _All screenshots use synthetic test data. Channels, programs and artwork are mad
 
 | | |
 |:---:|:---:|
-| ![Home with a live hero, continue watching and favorites](.github/screenshots/home.png)<br>**Home** | ![Guide with live video playing](.github/screenshots/guide-playing.png)<br>**Guide with live preview** |
+| ![Home with continue watching, favorites on now and recently watched](.github/screenshots/home.png)<br>**Home** | ![Guide with live video playing](.github/screenshots/guide-playing.png)<br>**Guide with live preview** |
 | ![Now playing with the control bar and up-next card](.github/screenshots/now-playing.png)<br>**Now playing** | ![Multiview with one large and two small tiles](.github/screenshots/multiview.png)<br>**Multiview** |
+| ![Sports command center with four followed games on screen and a rail of what else is live](.github/screenshots/sports-command.png)<br>**Sports command center (automatic multiview)** | ![Saved command center with a headlines rail and news ticker](.github/screenshots/command-center.png)<br>**Command center with news feed** |
 | ![Movies browse](.github/screenshots/movies.png)<br>**Movies** | ![Recordings grouped by show with a recording in progress](.github/screenshots/recordings.png)<br>**Recordings** |
 
 ## Getting started
