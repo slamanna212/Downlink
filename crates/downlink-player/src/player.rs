@@ -533,7 +533,14 @@ struct Shared {
     state_since: Instant,
     file_loaded: bool,
     last_stats: Option<Instant>,
+    /// No audio output could be opened and mpv was switched to `ao=null`. Per session: the next
+    /// `play` (and one in-session retry) tries the real device again, so a transient failure (a
+    /// WASAPI endpoint busy or being reset during a zap) never leaves the app silent for good.
     audio_fell_back: bool,
+    /// When to try the real audio output again in this session.
+    audio_retry_at: Option<Instant>,
+    /// The in-session retry has been used.
+    audio_retried: bool,
     /// The user's audio choice for this session, and whether it still has to be restored on the
     /// file mpv just (re)loaded.
     audio_pick: Option<AudioPick>,
@@ -645,6 +652,8 @@ const OBSERVED: &[(&str, i32)] = &[
     ("volume", ffi::FORMAT_DOUBLE),
     ("mute", ffi::FORMAT_FLAG),
     ("track-list", ffi::FORMAT_STRING),
+    // Logged on change only: shows in a bug report when (and whether) the audio output went away.
+    ("current-ao", ffi::FORMAT_STRING),
 ];
 
 impl Player {
@@ -696,6 +705,8 @@ impl Player {
                 file_loaded: false,
                 last_stats: None,
                 audio_fell_back: false,
+                audio_retry_at: None,
+                audio_retried: false,
                 audio_pick: None,
                 audio_pick_pending: false,
                 last_http_status: None,
@@ -832,6 +843,8 @@ impl Player {
         s.engine_failure = None;
         s.audio_pick = None;
         s.audio_pick_pending = false;
+        restore_audio_output(&self.inner, &mut s);
+        s.audio_retried = false;
         s.stats = Stats::default();
         go(
             &self.inner,
@@ -996,6 +1009,23 @@ impl Player {
 
 /// How long after the first frame the join latency keeps being measured.
 const JOIN_LAG_WINDOW: Duration = Duration::from_secs(5);
+
+/// After an audio output failed to open, how long to play silent before trying it once more.
+const AUDIO_RETRY_AFTER: Duration = Duration::from_secs(3);
+
+/// Undo an `ao=null` fallback: hand mpv the real output list again (setting `ao` reloads the audio
+/// chain on a playing file). No-op unless the session fell back.
+fn restore_audio_output(inner: &Inner, s: &mut Shared) {
+    s.audio_retry_at = None;
+    if !s.audio_fell_back {
+        return;
+    }
+    s.audio_fell_back = false;
+    match inner.eng().set_property("ao", options::AUDIO_OUTPUTS) {
+        Ok(()) => tracing::info!("retrying the audio output"),
+        Err(e) => tracing::warn!("could not restore the audio output: {e}"),
+    }
+}
 
 /// Inside the measuring window, while live and actually playing (a pause, an underrun or a user
 /// seek would be counted as latency), fold the current gap to the cache end into the join latency.
@@ -1310,11 +1340,20 @@ fn handle_event(inner: &Inner, ev: EngineEvent) {
                 s.decoder_codec = Some(codec);
             }
             if is_audio_open_failure(&text) && !s.audio_fell_back {
-                // No usable audio device (VM, headless): stop retrying it on every loadfile.
+                // No usable audio device right now (VM, headless, or a Windows endpoint that is
+                // busy or being reset): play silent instead of failing, then try again once in
+                // this session and again on the next play.
                 s.audio_fell_back = true;
+                if s.request.is_some() && !s.audio_retried {
+                    s.audio_retry_at = Some(Instant::now() + AUDIO_RETRY_AFTER);
+                }
+                note(
+                    inner,
+                    "audio output could not be opened; playing without sound".into(),
+                );
                 match inner.eng().set_property("ao", "null") {
                     Ok(()) => tracing::warn!(
-                        "no audio device available; continuing without sound (ao=null)"
+                        "audio output could not be opened; continuing without sound (ao=null)"
                     ),
                     Err(e) => tracing::warn!("could not switch to ao=null: {e}"),
                 }
@@ -1442,6 +1481,14 @@ fn handle_property(inner: &Inner, s: &mut Shared, name: &str, value: PropValue) 
             restore_audio_pick(inner, s);
             s.throttle.mark_dirty();
         }
+        ("current-ao", v) => {
+            let ao = if let PropValue::Str(t) = v {
+                t
+            } else {
+                "none".to_owned()
+            };
+            tracing::info!(ao = %ao, playing = s.request.is_some(), "audio output");
+        }
         ("hwdec-current", v) => {
             s.stats.hwdec = if let PropValue::Str(t) = v {
                 Some(t)
@@ -1513,6 +1560,12 @@ fn tick(inner: &Inner) {
     if crate::surface::display_hdr() != s.display_hdr_seen {
         apply_rtx_filter(inner, &mut s);
         s.throttle.mark_dirty();
+    }
+    if let Some(t) = s.audio_retry_at
+        && now >= t
+    {
+        s.audio_retried = true;
+        restore_audio_output(inner, &mut s);
     }
     if let Some(t) = s.retry_at
         && now >= t
@@ -1693,6 +1746,9 @@ fn supervise_engine_death(inner: &Arc<Inner>) {
         match rebuild_engine(inner) {
             Ok(()) => {
                 let mut s = lock(inner);
+                // The new engine starts with the real audio outputs.
+                s.audio_fell_back = false;
+                s.audio_retry_at = None;
                 note(inner, format!("engine restarted (crash id {crash_id})"));
                 if replay {
                     go(

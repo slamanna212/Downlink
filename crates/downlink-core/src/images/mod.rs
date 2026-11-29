@@ -746,6 +746,17 @@ fn codec_allocation_mib(decoded_bytes: u64) -> u32 {
 /// Decode once, produce both sizes. Never upscales. PNG when the image has transparency (logos),
 /// JPEG otherwise.
 fn encode_sizes(bytes: &[u8], mut memory: SemaphorePermit<'static>) -> Result<EncodedImages> {
+    // `memory` stays held through the resize and encode below.
+    let img = if is_svg(bytes) {
+        drop(memory.split((MAX_DECODE_MIB - SVG_DECODE_MIB) as usize));
+        rasterize_svg(bytes)?
+    } else {
+        decode_raster(bytes, &mut memory)?
+    };
+    encode_decoded(&img)
+}
+
+fn decode_raster(bytes: &[u8], memory: &mut SemaphorePermit<'static>) -> Result<DynamicImage> {
     let decoded_bytes = image_reader(bytes, MAX_DECODE_MIB)?
         .into_decoder()
         .map_err(decode_error)?
@@ -757,9 +768,12 @@ fn encode_sizes(bytes: &[u8], mut memory: SemaphorePermit<'static>) -> Result<En
     drop(memory.split((MAX_DECODE_MIB - allocation_mib) as usize));
     // Reopen with the reduced allocation limit. PNG applies its allocation limit when the
     // decoder is constructed, so changing the limit on the probe would leave the old one active.
-    let img = image_reader(bytes, allocation_mib)?
+    image_reader(bytes, allocation_mib)?
         .decode()
-        .map_err(decode_error)?;
+        .map_err(decode_error)
+}
+
+fn encode_decoded(img: &DynamicImage) -> Result<EncodedImages> {
     let alpha = img.color().has_alpha();
     let mut out = Vec::new();
     for size in [ImageSize::Grid, ImageSize::Detail] {
@@ -784,6 +798,84 @@ fn encode_sizes(bytes: &[u8], mut memory: SemaphorePermit<'static>) -> Result<En
         out.push((size, buf.into_inner(), ext));
     }
     Ok(out)
+}
+
+/// Largest SVG document accepted (logos are a few KiB; this keeps parsing cheap).
+const MAX_SVG_BYTES: usize = 2 * 1024 * 1024;
+/// Largest raster picture an SVG may embed (per side).
+const MAX_SVG_EMBED_DIMENSION: u32 = 2048;
+/// Memory held while an SVG is rasterized: one Detail-size canvas plus any embedded picture.
+const SVG_DECODE_MIB: u32 = 24;
+
+/// An SVG document (channel logos often are). Sniffed from the bytes, not the content type, which
+/// servers often get wrong.
+fn is_svg(bytes: &[u8]) -> bool {
+    let head = &bytes[..bytes.len().min(1024)];
+    let text = String::from_utf8_lossy(head);
+    let text = text.trim_start_matches('\u{feff}').trim_start();
+    text.starts_with('<') && text.to_ascii_lowercase().contains("<svg")
+}
+
+/// Render an SVG to fit the Detail size (vectors scale up cleanly, unlike rasters). External
+/// references are never followed: no files, no URLs; only embedded `data:` pictures of a bounded
+/// size.
+fn rasterize_svg(bytes: &[u8]) -> Result<DynamicImage> {
+    use resvg::{tiny_skia, usvg};
+    let unreadable = || AppError::media("That image is not in a format Downlink can show.");
+    if bytes.len() > MAX_SVG_BYTES {
+        return Err(AppError::media("That image is too large."));
+    }
+    let default_data = usvg::ImageHrefResolver::default_data_resolver();
+    let options = usvg::Options {
+        resources_dir: None,
+        image_href_resolver: usvg::ImageHrefResolver {
+            resolve_data: Box::new(move |mime, data, opts| {
+                let small = mime == "image/svg+xml" && data.len() <= MAX_SVG_BYTES
+                    || ImageReader::new(Cursor::new(data.as_slice()))
+                        .with_guessed_format()
+                        .ok()
+                        .and_then(|r| r.into_dimensions().ok())
+                        .is_some_and(|(w, h)| {
+                            w <= MAX_SVG_EMBED_DIMENSION && h <= MAX_SVG_EMBED_DIMENSION
+                        });
+                if small {
+                    default_data(mime, data, opts)
+                } else {
+                    None
+                }
+            }),
+            resolve_string: Box::new(|_, _| None),
+        },
+        ..usvg::Options::default()
+    };
+    let tree = usvg::Tree::from_data(bytes, &options).map_err(|_| unreadable())?;
+    let size = tree.size();
+    let (w, h) = (size.width(), size.height());
+    if !(w.is_finite() && h.is_finite() && w > 0.0 && h > 0.0) {
+        return Err(unreadable());
+    }
+    let box_px = ImageSize::Detail.px() as f32;
+    let scale = (box_px / w).min(box_px / h);
+    let out_w = ((w * scale).round() as u32).clamp(1, ImageSize::Detail.px());
+    let out_h = ((h * scale).round() as u32).clamp(1, ImageSize::Detail.px());
+    let mut pixmap = tiny_skia::Pixmap::new(out_w, out_h).ok_or_else(unreadable)?;
+    resvg::render(
+        &tree,
+        tiny_skia::Transform::from_scale(scale, scale),
+        &mut pixmap.as_mut(),
+    );
+    // tiny-skia stores premultiplied alpha; the encoders expect straight alpha.
+    let rgba: Vec<u8> = pixmap
+        .pixels()
+        .iter()
+        .flat_map(|p| {
+            let c = p.demultiply();
+            [c.red(), c.green(), c.blue(), c.alpha()]
+        })
+        .collect();
+    image::RgbaImage::from_raw(out_w, out_h, rgba)
+        .map(DynamicImage::ImageRgba8)
+        .ok_or_else(unreadable)
 }
 
 #[cfg(test)]

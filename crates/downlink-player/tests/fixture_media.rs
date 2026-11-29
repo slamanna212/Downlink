@@ -337,3 +337,60 @@ fn mid_stream_drop_reconnects_then_fails_as_a_stream_failure() {
     let f = snap.failure.expect("failure classification");
     assert_eq!(f.kind, FailureKind::Stream);
 }
+
+/// A failed audio open (a busy or resetting device) must not leave the app silent for good: the
+/// player falls back to `ao=null` for that file, tries the real outputs once more a few seconds
+/// later, and hands them to mpv again on the next play.
+#[test]
+#[cfg(target_os = "linux")]
+fn audio_open_failure_is_retried() {
+    let Some(data) = clip("h264_aac_1080p30") else {
+        return;
+    };
+    let Some(p) = player() else {
+        return;
+    };
+    let srv = serve(data, 20.0, 2.0, None);
+    let ao = |p: &Player| p.engine().get_property("ao").unwrap_or_default();
+    // An ALSA device that never exists: opening the audio output always fails.
+    let break_audio = |p: &Player| {
+        p.engine().set_property("ao", "alsa").expect("ao=alsa");
+        p.engine()
+            .set_property("audio-device", "alsa/downlink-test-missing-device")
+            .expect("audio-device");
+    };
+    let real = downlink_player::options::AUDIO_OUTPUTS;
+
+    // The next play restores the real outputs.
+    break_audio(&p);
+    p.play(req(srv.port, false)).expect("play");
+    assert!(
+        wait(|| ao(&p) == "null", 15),
+        "never fell back: ao={}",
+        ao(&p)
+    );
+    let snap = p.wait_for(|s| s == SessionState::Playing, Duration::from_secs(20));
+    assert_eq!(snap.state, Some(SessionState::Playing), "{:?}", snap.error);
+    p.play(req(srv.port, false)).expect("second play");
+    assert_eq!(
+        ao(&p),
+        real,
+        "the next play must try the real outputs again"
+    );
+
+    // Without a zap, the session retries once by itself.
+    break_audio(&p);
+    p.play(req(srv.port, false)).expect("third play");
+    assert!(
+        wait(|| ao(&p) == "null", 15),
+        "never fell back: ao={}",
+        ao(&p)
+    );
+    assert!(
+        wait(|| ao(&p) == real, 8),
+        "no in-session retry: ao={}",
+        ao(&p)
+    );
+    let snap = p.wait_for(|s| s == SessionState::Playing, Duration::from_secs(20));
+    assert_eq!(snap.state, Some(SessionState::Playing), "{:?}", snap.error);
+}
