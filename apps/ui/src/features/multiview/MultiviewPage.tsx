@@ -543,8 +543,10 @@ export function MultiviewScreen({ children, sideWidth = 0, bottomInset = 0, tool
       if (i <= 0) return;
       const first = order[0] ?? slot;
       setArrangement(order.map((s, j) => (j === 0 ? slot : j === i ? first : s)));
+      // Making a stream the main one means wanting to hear it, whatever "audio follows focus" says.
+      if (mv.audible !== slot) listen_(slot);
     },
-    [order],
+    [order, mv.audible, listen_],
   );
   const remove = useCallback((slot: number) => void invoke('multiview_remove_tile', { slot }), []);
   const removeByUser = useCallback(
