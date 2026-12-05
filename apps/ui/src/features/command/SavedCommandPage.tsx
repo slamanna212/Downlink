@@ -19,6 +19,7 @@ import { RailToggleButton, Section, useRailToggle } from './RailParts';
 import { RailRow } from './RailRow';
 import { SaveCenterControls } from './SaveCenterControls';
 import { planOpen } from './saved';
+import { useRemoteCenter } from '../remote/surface';
 import classes from './Command.module.css';
 
 /** Height of the headline ticker strip under the wall (px; 2.25rem). */
@@ -57,11 +58,29 @@ export function SavedCommandPage({ extraSections = RailExtras }: SavedCommandPag
 
   return (
     <MultiviewScreen
+      title={center.data?.name}
       sideWidth={railOpen ? dl.layout.commandRail : 0}
       bottomInset={showTicker ? TICKER_HEIGHT : 0}
       onManualSet={touch}
       onManualRemove={touch}
       onStyleChange={touch}
+      remoteSave={
+        center.data
+          ? {
+              center: { id: center.data.id, name: center.data.name },
+              edited,
+              keep: overflow,
+              rail: center.data.rail,
+              onSaved: (c, asNew) => {
+                setEdited(false);
+                if (asNew) {
+                  setAdopted(c.id);
+                  void navigate(`/multiview/c/${c.id}`, { replace: true });
+                }
+              },
+            }
+          : undefined
+      }
       toolbarExtra={(api) => (
         <>
           {center.data && (
@@ -109,6 +128,12 @@ export function SavedCommandPage({ extraSections = RailExtras }: SavedCommandPag
           onEdited={touch}
           railOpen={railOpen}
           extraSections={extraSections}
+          remote={{
+            rail: railOpen,
+            setRail: setRailOpen,
+            ticker: feeds.feedIds.length > 0 ? showTicker : null,
+            setTicker: feeds.setTicker,
+          }}
         />
         </>
       )}
@@ -127,10 +152,12 @@ interface DriverProps {
   onEdited: () => void;
   railOpen: boolean;
   extraSections: ComponentType<RailExtrasProps>;
+  /** What the phone remote can switch for this center. */
+  remote: { rail: boolean; setRail: (on: boolean) => void; ticker: boolean | null; setTicker: (on: boolean) => void };
 }
 
 /** Puts the center on the wall once per opening and renders the rail. Lives inside the multiview screen for its state. */
-function SavedDriver({ api, center, missing, overflow, setOverflow, adopted, onOpened, onEdited, railOpen, extraSections }: DriverProps) {
+function SavedDriver({ api, center, missing, overflow, setOverflow, adopted, onOpened, onEdited, railOpen, extraSections, remote }: DriverProps) {
   const { tiles, loaded, budget, maxTiles, assignTile, remove, focused } = api;
   const now = useNowEpoch(15_000);
   // Assignments sent but not yet in the multiview state (slot -> channel, sent at, epoch seconds).
@@ -215,6 +242,23 @@ function SavedDriver({ api, center, missing, overflow, setOverflow, adopted, onO
       remove(slot);
     },
     [onEdited, remove],
+  );
+
+  useRemoteCenter(
+    { id: center?.id ?? 0, name: center?.name ?? '', rail: remote.rail, ticker: remote.ticker, overflow, canAdd },
+    {
+      run: (op) => {
+        if (op.op === 'rail') remote.setRail(op.on);
+        else if (op.op === 'ticker') remote.setTicker(op.on);
+        else if (op.op === 'swap') {
+          onEdited();
+          swap(op.channelId);
+        } else if (op.op === 'add' && canAdd) {
+          onEdited();
+          add(op.channelId);
+        }
+      },
+    },
   );
 
   if (!railOpen) return null;

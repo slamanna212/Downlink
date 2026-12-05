@@ -33,6 +33,8 @@ While not required, this app is best used with [Dispatcharr](https://github.com/
   machine allows it.
 - Full HDR Support: Correctly plays both SDR and HDR content on all display types with tone mapping where required
 - Multiview: Play multiple streams at once in different grid layouts and switch the active audio
+- Detailed stream stats: picture, bitrate, codecs, HDR and a live buffer graph, with one click to copy them for a bug report.
+- Phone remote: control Downlink from any phone browser on your network, nothing to install. Pair with a 4-digit code, then change channels, browse the guide, scrub, adjust volume and run multiview or a command center from your couch.
 - System tray, media keys and OS media controls (MPRIS, Windows media overlay, macOS Now Playing), keeps the screen awake while playing, pauses and releases the stream when the machine sleeps.
 - Single instance and `downlink://channel/<uuid>` deep links.
 - Updates through signed releases, checked in the background and installed when you quit. Never mid-playback.
@@ -45,9 +47,16 @@ _All screenshots use synthetic test data. Channels, programs and artwork are mad
 | | |
 |:---:|:---:|
 | ![Home with continue watching, favorites on now and recently watched](.github/screenshots/home.png)<br>**Home** | ![Guide with live video playing](.github/screenshots/guide-playing.png)<br>**Guide with live preview** |
-| ![Now playing with the control bar and up-next card](.github/screenshots/now-playing.png)<br>**Now playing** | ![Multiview with one large and two small tiles](.github/screenshots/multiview.png)<br>**Multiview** |
-| ![Sports command center with four followed games on screen and a rail of what else is live](.github/screenshots/sports-command.png)<br>**Sports command center (automatic multiview)** | ![Saved command center with a headlines rail and news ticker](.github/screenshots/command-center.png)<br>**Command center with news feed** |
-| ![Movies browse](.github/screenshots/movies.png)<br>**Movies** | ![Recordings grouped by show with a recording in progress](.github/screenshots/recordings.png)<br>**Recordings** |
+| ![Now playing with the control bar and up-next card](.github/screenshots/now-playing.png)<br>**Now playing** | ![Stream info panel with picture, bitrate, codecs and a buffer graph](.github/screenshots/stream-stats.png)<br>**Stream stats** |
+| ![Multiview with one large and two small tiles](.github/screenshots/multiview.png)<br>**Multiview** | ![Sports command center with four followed games on screen and a rail of what else is live](.github/screenshots/sports-command.png)<br>**Sports command center (automatic multiview)** |
+| ![Saved command center with a headlines rail and news ticker](.github/screenshots/command-center.png)<br>**Command center with news feed** | ![Movies browse](.github/screenshots/movies.png)<br>**Movies** |
+| ![Recordings grouped by show with a recording in progress](.github/screenshots/recordings.png)<br>**Recordings** |  |
+
+### Phone remote
+
+| | | |
+|:---:|:---:|:---:|
+| ![Phone remote controlling live playback](.github/screenshots/remote-player.png)<br>**Now playing** | ![Phone remote running a four-tile multiview](.github/screenshots/remote-multiview.png)<br>**Multiview** | ![Phone remote guide sheet](.github/screenshots/remote-guide.png)<br>**Guide** |
 
 ## Getting started
 

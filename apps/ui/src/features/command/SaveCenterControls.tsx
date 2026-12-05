@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { IconCopyPlus, IconDeviceFloppy } from '@tabler/icons-react';
 import { useSaveCommandCenter } from '../../api/queries';
 import type { CommandCenterRail } from '../../api/types';
-import { DLButton } from '../../components/DLButton/DLButton';
 import { DLIconButton } from '../../components/DLIconButton/DLIconButton';
 import { notifyInfo } from '../../components/Notify/notify';
 import { t } from '../../lib/i18n';
@@ -29,8 +28,8 @@ export interface SaveCenterControlsProps {
 }
 
 /**
- * Multiview toolbar controls that save the wall: "Save as command center" for a new wall; "Save
- * changes" (when edited) and "Save as new" for a saved one. Slot 0 is the main player's channel.
+ * Multiview bar controls that save the wall: a floppy icon button, "Save as command center" (opens the
+ * name dialog) for a new wall; for a saved one "Save changes" (one click, enabled after an edit) and "Save as new". Slot 0 is the main player's channel.
  */
 export function SaveCenterControls({ api, center, edited, keep, rail, onSaved }: SaveCenterControlsProps) {
   const save = useSaveCommandCenter();
@@ -53,16 +52,17 @@ export function SaveCenterControls({ api, center, edited, keep, rail, onSaved }:
   return (
     <>
       {center == null ? (
-        <DLButton variant="default" size="sm" icon={IconDeviceFloppy} disabled={empty} onClick={() => setNaming(true)}>
-          {t('command.save.asCenter')}
-        </DLButton>
+        <DLIconButton label={t('command.save.asCenter')} icon={IconDeviceFloppy} size="sm" disabled={empty} onClick={() => setNaming(true)} />
       ) : (
         <>
-          {edited && (
-            <DLButton variant="default" size="sm" icon={IconDeviceFloppy} disabled={empty} loading={save.isPending && !naming} onClick={() => run(center.id, center.name)}>
-              {t('command.save.changes')}
-            </DLButton>
-          )}
+          <DLIconButton
+            label={t('command.save.changes')}
+            icon={IconDeviceFloppy}
+            size="sm"
+            disabled={empty || !edited}
+            loading={save.isPending && !naming}
+            onClick={() => run(center.id, center.name)}
+          />
           <DLIconButton label={t('command.save.asNew')} icon={IconCopyPlus} size="sm" disabled={empty} onClick={() => setNaming(true)} />
         </>
       )}

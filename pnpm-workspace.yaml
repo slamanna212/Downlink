@@ -2,3 +2,7 @@ packages:
   - apps/ui
 allowBuilds:
   esbuild: true
+# Same-major security floors for transitive dev tooling (pnpm audit, 2026-12-05).
+overrides:
+  cross-spawn@7: ^7.1.2
+  minimatch@11: ^11.0.10

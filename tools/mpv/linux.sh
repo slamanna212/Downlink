@@ -31,10 +31,12 @@ OUT="$(cd "$OUT" && pwd)"
 cp -L "$SRC" "$OUT/libmpv.so.2"
 
 missing=0
+bundled=()
 while read -r name path; do
   [ -n "$path" ] || continue
   if echo "$name" | grep -Eq "$EXCLUDE"; then continue; fi
   cp -L "$path" "$OUT/$name" 2>/dev/null || cp -L "$path" "$OUT/$(basename "$path")"
+  bundled+=("$name $path")
 done < <(ldd "$SRC" | awk '/=> \//{print $1, $3}')
 if ldd "$SRC" | grep -q 'not found'; then
   echo "unresolved dependencies:" >&2; ldd "$SRC" | grep 'not found' >&2; missing=1
@@ -54,6 +56,18 @@ fi
   echo "mpv ${MPV_VERSION}, libplacebo ${LIBPLACEBO_VERSION} (${LIBPLACEBO_COMMIT}), image ${MPV_LINUX_IMAGE}"
   if command -v dpkg-query >/dev/null 2>&1; then
     echo "ffmpeg (libavcodec-dev): $(dpkg-query -W -f='${Version}' libavcodec-dev 2>/dev/null || echo unknown)"
+    # Native inventory: the Debian package and exact revision behind every bundled library, so a
+    # release can be checked against the Debian security tracker.
+    echo "debian packages:"
+    for entry in "${bundled[@]}"; do
+      read -r name path <<<"$entry"
+      pkg="$(dpkg -S "$(readlink -f "$path")" 2>/dev/null | head -n1 | cut -d: -f1-2 || true)"
+      if [ -n "$pkg" ]; then
+        echo "  $name: $pkg $(dpkg-query -W -f='${source:Package} ${Version}' "$pkg" 2>/dev/null)"
+      else
+        echo "  $name: (not from a Debian package)"
+      fi
+    done
   fi
   (cd "$OUT" && sha256sum ./*.so* | sort -k2)
 } > "$OUT/MANIFEST.txt"

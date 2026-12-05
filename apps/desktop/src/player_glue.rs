@@ -389,6 +389,13 @@ impl SinkContext {
                         "downloadKbps": s.download_kbps,
                         "avsyncMs": s.avsync_ms,
                         "container": s.container,
+                        "outputResolution": s.output_resolution,
+                        "displayTransfer": s.display_transfer,
+                        "displayPeakNits": s.display_peak_nits,
+                        "videoProfile": s.video_profile,
+                        "audioProfile": s.audio_profile,
+                        "sessionTag": s.session_tag,
+                        "sessionSecs": s.session_secs,
                     }),
                 );
             }

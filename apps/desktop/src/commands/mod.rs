@@ -11,6 +11,7 @@ pub mod media;
 pub mod mediaserver;
 pub mod metadata;
 pub mod player;
+pub mod remote;
 pub mod settings;
 pub mod sports;
 pub mod updates;

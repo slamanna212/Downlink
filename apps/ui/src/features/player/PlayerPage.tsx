@@ -22,9 +22,9 @@ import {
   IconVolumeOff,
   IconX,
 } from '@tabler/icons-react';
-import { inTauri, invoke, listen } from '../../api/ipc';
+import { inTauri, invoke } from '../../api/ipc';
 import { useChannel, useChannelProgrammes, useMediaMatch, useNowNextWindow, useSources } from '../../api/queries';
-import type { AppError, Channel, MediaTarget, PlayerState, Programme, SessionStats } from '../../api/types';
+import type { AppError, Channel, MediaTarget, Programme } from '../../api/types';
 import { dl } from '../../theme';
 import { ChannelLogo } from '../../components/ChannelLogo/ChannelLogo';
 import { ProgrammeArt } from '../../components/ProgrammeArt/ProgrammeArt';
@@ -38,138 +38,33 @@ import { Timeline, TIMELINE_SPAN_SECONDS } from '../../components/Timeline/Timel
 import { StatusBadge } from '../../components/StatusBadge/StatusBadge';
 import { appendDigit, NUMBER_ENTRY_TIMEOUT_MS } from '../../lib/numberEntry';
 import { goLiveTarget, isBehindLive } from '../../lib/liveEdge';
-import { bucketEpoch, dayLabel, nowEpoch, formatClock, formatClockSeconds, formatDuration, formatRange, minutesLeft, progress } from '../../lib/time';
+import { bucketEpoch, dayLabel, nowEpoch, formatClock, formatDuration, formatRange, minutesLeft, progress } from '../../lib/time';
 import { t, type MessageKey } from '../../lib/i18n';
 import { episodeLine } from '../../lib/episode';
 import { useVideoBounds } from '../../lib/useVideoBounds';
 import { useNowEpoch } from '../../lib/useNow';
 import { usePlayerStore } from '../../store/player';
 import { useUiStore } from '../../store/ui';
-import { copyDiagnostics } from '../diagnostics/copyDiagnostics';
+import { copyDiagnostics, prefetchDiagnostics } from '../diagnostics/copyDiagnostics';
 import { resumeUseful } from '../vod/vod';
 import { decodeCaps } from '../../lib/caps';
 import { playChannel, restartProgramme } from './actions';
-import { AudioMenu, StreamMenu, SubtitleMenu, streamPosition } from './PlayerMenus';
-import { rtxSummary } from './rtx';
+import { AudioMenu, StreamMenu, SubtitleMenu } from './PlayerMenus';
+import { StreamInfo } from './StreamInfo';
 import { useMultiviewAvailable } from '../multiview/available';
 import { holdSession, releaseSession } from './session';
 import { holdFullscreen, isFullscreenKey, releaseFullscreen, toggleFullscreen } from './fullscreen';
 import { setMiniPlayer } from './mini';
 import { originLabel } from './origin';
+import { markQuietPause, useRemotePlayerSurface, useRemoteStore } from '../remote/surface';
 import classes from './Player.module.css';
 
-const BUFFER_SLOTS = 30;
 /** Zapping: the play goes out once the key has been quiet this long. */
 const ZAP_SETTLE_MS = 300;
 /** Repeated skip presses are gathered into one seek after this pause. */
 const SEEK_COALESCE_MS = 250;
 /** Give up waiting for the playhead to reach a pending seek after this long. */
 const SEEK_PENDING_MAX_SECS = 6;
-
-/** Live stats (1 Hz) plus the last `BUFFER_SLOTS` buffer samples for the graph. */
-function useSessionStats(enabled: boolean): { stats: SessionStats | null; bufferHistory: number[] } {
-  const [stats, setStats] = useState<SessionStats | null>(null);
-  const [bufferHistory, setBufferHistory] = useState<number[]>([]);
-  useEffect(() => {
-    if (!enabled) return;
-    let off: (() => void) | null = null;
-    let cancelled = false;
-    const onStats = (s: SessionStats) => {
-      setStats(s);
-      const secs = s.bufferSecs;
-      if (secs != null) setBufferHistory((h) => [...h, secs].slice(-BUFFER_SLOTS));
-    };
-    void listen('session://stats', onStats).then((u) => (cancelled ? u() : (off = u)));
-    void invoke('set_stats_enabled', { enabled: true }).catch(() => undefined);
-    return () => {
-      cancelled = true;
-      off?.();
-      void invoke('set_stats_enabled', { enabled: false }).catch(() => undefined);
-    };
-  }, [enabled]);
-  return enabled ? { stats, bufferHistory } : { stats: null, bufferHistory: [] };
-}
-
-function BufferGraph({ history }: { history: number[] }) {
-  const now = history.at(-1);
-  const secs = now != null ? now.toFixed(1) : '–';
-  const scale = Math.max(1, ...history);
-  const pad = BUFFER_SLOTS - history.length;
-  return (
-    <div>
-      <div className={classes.infoLabel}>{t('player.info.buffer', { secs })}</div>
-      <div className={classes.bufferGraph} role="img" aria-label={t('player.info.bufferGraph', { secs })}>
-        {Array.from({ length: pad }, (_, i) => (
-          <div key={`pad-${i}`} className={classes.bufferSlot} aria-hidden />
-        ))}
-        {history.map((v, i) => (
-          <div key={i} className={classes.bufferBar} style={{ height: `${Math.max(4, (v / scale) * 100)}%` }} aria-hidden />
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function InfoPanel({ player, sourceName, channel, onClose }: { player: PlayerState; sourceName: string; channel: Channel | undefined; onClose: () => void }) {
-  const recent = useQuery({ queryKey: ['playerTransitions', player.state], queryFn: () => invoke('get_recent_transitions', {}), staleTime: 0 });
-  const { stats, bufferHistory } = useSessionStats(true);
-  const dash = '–';
-  const join = (parts: (string | null | undefined)[]) => parts.filter(Boolean).join(' · ') || dash;
-  const upper = (v: string | null | undefined) => v?.toUpperCase();
-  const mbps = (kbps: number | null | undefined) => (kbps != null ? `${(kbps / 1000).toFixed(1)} Mb/s` : null);
-  const transfer = upper(stats?.transfer) ?? dash;
-  const hdr =
-    stats?.hdr == null ? dash
-    : stats.rtxHdrActive ? t(stats.toneMapped ? 'player.info.hdrRtxToneMapped' : 'player.info.hdrRtx', { transfer })
-    : !stats.hdr ? t('player.info.hdrNo')
-    : t(stats.toneMapped ? 'player.info.hdrToneMapped' : 'player.info.hdrYes', { transfer });
-  const rtx = rtxSummary(stats);
-  const video = stats?.resolution
-    ? join([stats.resolution, stats.videoCodec, stats.fps != null ? `${stats.fps.toFixed(2)} fps` : null])
-    : player.width && player.height ? join([`${player.width}×${player.height}`, player.videoCodec]) : dash;
-  const rows: [string, string][] = [
-    [t('player.info.source'), sourceName],
-    [t('player.info.channel'), channel ? `${channel.number ?? ''} ${channel.name}`.trim() : dash],
-    ...(streamPosition(stats) ? [[t('player.info.stream'), streamPosition(stats) as string] as [string, string]] : []),
-    [t('player.info.video'), video],
-    [t('player.info.hdr'), hdr],
-    ...(rtx ? [[t('player.info.rtx'), rtx] as [string, string]] : []),
-    [t('player.info.colour'), join([upper(stats?.primaries), stats?.bitDepth != null ? t('player.info.bitDepth', { n: stats.bitDepth }) : null])],
-    [t('player.info.deinterlace'), stats?.deinterlace ?? dash],
-    [t('player.info.audio'), join([stats?.audioCodec, stats?.audioChannels, stats?.audioSampleRate ? `${stats.audioSampleRate / 1000} kHz` : null])],
-    [t('player.info.container'), stats?.container ?? dash],
-    [t('player.info.bitrate'), mbps(stats?.bitrateKbps) ?? dash],
-    [t('player.info.download'), mbps(stats?.downloadKbps) ?? dash],
-    [t('player.info.avsync'), stats?.avsyncMs != null ? `${Math.round(stats.avsyncMs) > 0 ? '+' : ''}${Math.round(stats.avsyncMs)} ms` : dash],
-    [t('player.info.dropped'), stats?.droppedFrames != null ? String(stats.droppedFrames) : dash],
-    [t('player.info.decoder'), stats?.hwdecCurrent ?? player.hwdecCurrent ?? dash],
-    [t('player.info.state'), player.state],
-  ];
-  const trans = recent.data ?? [];
-  return (
-    <aside className={classes.info} aria-label={t('player.info')}>
-      <div className={classes.infoHead}>
-        <span>{t('player.info')}</span>
-        <DLIconButton label={t('player.infoClose')} icon={IconX} size="sm" onClick={onClose} />
-      </div>
-      {rows.map(([k, v]) => (
-        <div className={classes.infoRow} key={k}>
-          <span>{k}</span>
-          <span className={classes.infoValue}>{v}</span>
-        </div>
-      ))}
-      <BufferGraph history={bufferHistory} />
-      <div className={`${classes.infoLabel} ${classes.infoLabelPlain}`}>{t('player.info.session')}</div>
-      <div className={classes.session}>
-        {trans.map((x) => (
-          <div key={x.at}>
-            {formatClockSeconds(x.at / 1000)} {x.from} → {x.to}
-          </div>
-        ))}
-      </div>
-    </aside>
-  );
-}
 
 /** Up next card beside the title (live only). */
 function UpNext({ next, channelId }: { next: Programme; channelId: number }) {
@@ -228,6 +123,8 @@ function ZapList({ center, now }: { center: Channel; now: number }) {
 
 function ErrorOverlay({ error, onRetry }: { error: AppError | null; onRetry: () => void }) {
   const [copied, setCopied] = useState(false);
+  // Ready before the click: see copyDiagnostics.
+  useEffect(() => void prefetchDiagnostics().catch(() => undefined), []);
   const code = error?.code ?? 'local';
   const reason = error?.reason;
   const title = reason ? t(`player.error.${reason}` as MessageKey) : t(`player.error.${code}` as MessageKey);
@@ -247,8 +144,12 @@ function ErrorOverlay({ error, onRetry }: { error: AppError | null; onRetry: () 
       variant={copyFirst ? 'filled' : 'default'}
       size="lg"
       onClick={() =>
-        void copyDiagnostics().then((ok) => {
-          setCopied(ok);
+        void copyDiagnostics().then((err) => {
+          if (err) {
+            notifyError(err);
+            return;
+          }
+          setCopied(true);
           setTimeout(() => setCopied(false), 2000);
         })
       }
@@ -325,7 +226,21 @@ export function PlayerPage() {
   const [resumeDismissed, setResumeDismissed] = useState<string | null>(null);
   const entryRequest = useRef(0);
   const entryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const idle = useIdle(dl.controlsIdleMs, { events: ['mousemove', 'keydown', 'touchstart', 'click'], initialState: false });
+  // Opened from the phone remote: start with the controls hidden (they show on the first local input).
+  const [quietStart] = useState(() => useRemoteStore.getState().quietEntry);
+  useEffect(() => {
+    if (quietStart) useRemoteStore.setState({ quietEntry: false });
+  }, [quietStart]);
+  const idle = useIdle(dl.controlsIdleMs, { events: ['mousemove', 'keydown', 'touchstart', 'click'], initialState: quietStart });
+  // A pause from the phone remote does not bring the controls up; touching the computer does.
+  const quietPause = useRemoteStore((s) => s.quietPause);
+  useEffect(() => {
+    if (!quietPause) return;
+    const clear = () => markQuietPause(false);
+    const events = ['mousemove', 'keydown', 'touchstart', 'click'] as const;
+    events.forEach((e) => window.addEventListener(e, clear, { passive: true }));
+    return () => events.forEach((e) => window.removeEventListener(e, clear));
+  }, [quietPause]);
   const lastAppPath = useUiStore((s) => s.lastAppPath);
   const hasHistory = ((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0;
   // Channel-change overlay: shown while zapping or typing a number, hidden after a quiet spell.
@@ -378,7 +293,7 @@ export function PlayerPage() {
 
   const failed = player.state === 'Failed';
   const paused = player.state === 'Paused';
-  const barHidden = idle && !paused && !failed && !infoOpen && menu === null;
+  const barHidden = idle && (!paused || quietPause) && !failed && !infoOpen && menu === null;
   const audioTracks = player.tracks.filter((x) => x.kind === 'audio');
   const subTracks = player.tracks.filter((x) => x.kind === 'sub');
   const hasAudioMenu = audioTracks.length > 0;
@@ -597,6 +512,11 @@ export function PlayerPage() {
   const source = sources.data?.find((s) => s.id === channel?.sourceId);
   const sourceName = source?.name ?? '–';
   const canSwitchStream = live && player.state !== 'Idle' && !!channel && !!source && decodeCaps(source.caps).streamSwitch && !streamDenied;
+  // The phone remote mirrors these controls and runs its seeks through the same pending-seek logic.
+  useRemotePlayerSurface(
+    { infoOpen, canRestart, canSkip, showGoLive, behindLive: behindNow ? behindLive : 0, canSwitchStream, sourceName, pendingUtc },
+    { seekBy, seekTo: (utc) => seekTo(utc), goLive, setInfo: setInfoOpen },
+  );
   const shownProg = catchup ? player.programme : prog;
   const position = player.position ?? 0;
   const duration = player.duration ?? 0;
@@ -671,7 +591,7 @@ export function PlayerPage() {
             </div>
           )}
 
-          {infoOpen && <InfoPanel player={player} sourceName={sourceName} channel={channel} onClose={() => setInfoOpen(false)} />}
+          {infoOpen && <StreamInfo player={player} sourceName={sourceName} channel={channel} onClose={() => setInfoOpen(false)} />}
 
           {showResume && player.resumeAt != null && (
             <div className={`${classes.resume} ${classes.glass}`} role="dialog" aria-label={t('player.resumeTitle', { time: formatDuration(player.resumeAt) })}>

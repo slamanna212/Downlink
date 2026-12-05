@@ -14,6 +14,7 @@ mod multiview;
 mod player_glue;
 mod protocol;
 mod release_notes;
+mod remote;
 mod resume;
 mod selftest;
 #[cfg(feature = "spike")]
@@ -96,6 +97,8 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         }
     }
     app.manage(AppState::new(updater, data_dir.clone()));
+    app.manage(remote::Remote::new(handle.clone()));
+    remote::Remote::spawn_autostart(&handle);
     resume::mark_setup_returned();
     // Everything heavy happens after the window is up; commands wait for it (see `state`).
     tauri::async_runtime::spawn(boot::run(handle, version, data_dir, log_dir));
@@ -205,6 +208,14 @@ macro_rules! handlers {
             commands::command_center::command_center_get,
             commands::command_center::command_center_save,
             commands::command_center::command_center_delete,
+            commands::remote::remote_status,
+            commands::remote::remote_set_enabled,
+            commands::remote::remote_set_port,
+            commands::remote::remote_new_code,
+            commands::remote::remote_remove_device,
+            commands::remote::remote_firewall_status,
+            commands::remote::remote_fix_firewall,
+            commands::remote::remote_send,
             $($extra),*
         ]
     };

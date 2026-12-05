@@ -1366,6 +1366,11 @@ impl Service {
         m
     }
 
+    /// The OS keychain, for app-level secrets kept outside a source (the phone remote's pairings).
+    pub fn secret_store(&self) -> Arc<dyn SecretStore> {
+        self.secrets.clone()
+    }
+
     /// Machine-local settings (non-secret), persisted in SQLite. Defaults cover the fields core
     /// knows; the UI owns the rest and they round-trip verbatim.
     pub async fn get_settings(&self) -> Result<SettingsDto> {

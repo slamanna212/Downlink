@@ -364,6 +364,18 @@ export interface SessionStats {
   avsyncMs: number | null;
   /** e.g. "mpegts", "hls". */
   container: string | null;
+  /** Picture size after the video filters (RTX Super Resolution output), e.g. "3840x2160". Missing on older builds. */
+  outputResolution?: string | null;
+  /** Transfer mpv renders to, e.g. "pq", "hlg", "bt.1886". */
+  displayTransfer?: string | null;
+  /** Peak brightness mpv targets, in nits. */
+  displayPeakNits?: number | null;
+  /** Codec profiles of the playing tracks, e.g. "High", "LC". */
+  videoProfile?: string | null;
+  audioProfile?: string | null;
+  /** Short random id of this playback session (not a server id) and its age in seconds. */
+  sessionTag?: string | null;
+  sessionSecs?: number | null;
 }
 
 export interface Counts {
@@ -922,4 +934,47 @@ export interface FeedItem {
 /** `feeds://updated`: these feeds gained or changed items. */
 export interface FeedsUpdated {
   feedIds: number[];
+}
+
+/** A phone paired with the remote (Settings → Remote). */
+export interface RemoteDevice {
+  id: string;
+  /** "iPhone · Safari", from the phone's browser. */
+  name: string;
+  connected: boolean;
+  createdUtc: number;
+  lastSeenUtc: number;
+}
+
+export interface RemoteStatus {
+  enabled: boolean;
+  running: boolean;
+  port: number;
+  /** Why the remote is not running although it is on (port in use). */
+  error: string | null;
+  /** `http://192.168.1.42:47821` while running and the LAN address is known. */
+  url: string | null;
+  /** QR code for `url` (an SVG document). */
+  qrSvg: string | null;
+  /** Pairing code, while running. */
+  code: string | null;
+  hostName: string;
+  devices: RemoteDevice[];
+}
+
+export interface FirewallStatus {
+  kind: 'windows' | 'macos' | 'ufw' | 'firewalld' | 'none';
+  /** ok: phones get through. blocked: a rule is missing or blocks Downlink. unknown: cannot tell without admin rights. */
+  state: 'ok' | 'blocked' | 'unknown';
+  canFix: boolean;
+  /** What to run by hand, when there is a command. */
+  command: string | null;
+  /** Windows: this network is marked Public, where the rule does not apply. */
+  publicNetwork: boolean;
+}
+
+/** `remote://in`: a message from a phone (`conn` identifies its connection). */
+export interface RemoteIncoming {
+  conn: number;
+  msg: unknown;
 }

@@ -28,7 +28,11 @@ The header comment in `catalog.toml` is the format reference. In short:
   `motorsport`; it only drives the settings picker tabs), `tokens` (strong),
   `context` (risky tokens that need league context), `events` (marquee aliases, strong),
   `exclude` (veto phrases, also used to hand off to a more specific series), `games` (team
-  leagues: generic game titles that are a game without a team in the title, §5).
+  leagues: generic game titles that are a game without a team in the title, §5), `weak_short`
+  (team leagues: every team's `short` is weak, never makes another league's alias shared, and
+  teams are never read from the description; for leagues whose short names are places, like
+  college football's "Michigan" or "Miami"), `others` (team leagues: names outside the roster that
+  contain a team's alias, "Alabama A&M": the alias inside one does not name that team).
 - **Team:** `key`, `name` (strong), `short`, `abbr` (versus patterns only), `city` (weak),
   `aliases` (strong), `weak`.
 - **`[sessions]`:** the session term lists. **`[words]`:** the replay, talk, sports-group and
@@ -49,6 +53,13 @@ each kind scores. Logos aren't shipped; the UI uses abbreviations on a neutral c
 | NHL | `nhl` | 32 (Utah Mammoth) |
 | MLS | `mls` | 30 |
 | Premier League | `epl` | 20 |
+| LaLiga | `laliga` | 20 |
+| Bundesliga | `bundesliga` | 18 |
+| Serie A | `seriea` | 20 |
+| Ligue 1 | `ligue1` | 18 |
+| WNBA | `wnba` | 15 (Toronto Tempo, Portland Fire; Connecticut Sun until the 2027 move) |
+| NWSL | `nwsl` | 16 (Boston Legacy, Denver Summit) |
+| College Football | `cfb` | every FBS program (`weak_short`) |
 
 **MLS 2026.** East: Atlanta United, Charlotte FC, Chicago Fire, FC Cincinnati, Columbus Crew,
 D.C. United, Inter Miami, CF Montréal, Nashville SC, New England Revolution, New York City FC,
@@ -74,7 +85,7 @@ every city name (e.g. "New York", "Los Angeles", "Chicago", "Manchester").
 |---|---|
 | Open wheel | Formula 1 (`f1`), F2 (`f2`), F3 (`f3`), F1 Academy (`f1_academy`), IndyCar (`indycar`), Indy NXT (`indy_nxt`), Formula E (`formula_e`), Super Formula (`super_formula`) |
 | Stock car | NASCAR Cup (`nascar_cup`), NASCAR O'Reilly Auto Parts Series (`nascar_oreilly`), NASCAR Craftsman Truck Series (`nascar_truck`), ARCA (`arca`) |
-| Sports car, GT and touring | WEC (`wec`), IMSA (`imsa`), Australian Supercars (`supercars`), BTCC (`btcc`), DTM (`dtm`), GT World Challenge (`gtwc`), Super GT (`super_gt`) |
+| Sports car, GT and touring | WEC (`wec`), IMSA (`imsa`), European Le Mans Series (`elms`), Australian Supercars (`supercars`), BTCC (`btcc`), DTM (`dtm`), GT World Challenge (`gtwc`), Super GT (`super_gt`), Porsche Supercup (`porsche_supercup`) |
 | Motorcycles | MotoGP (`motogp`), Moto2 (`moto2`), Moto3 (`moto3`), WorldSBK (`wsbk`), AMA Supercross (`supercross`), Pro Motocross (`pro_motocross`), MotoAmerica (`motoamerica`) |
 | Rally and off-road | WRC (`wrc`), Dakar (`dakar`), Nitro Rallycross (`nrx`), Extreme H (`extreme_h`) |
 | Drag and dirt | NHRA (`nhra`), World of Outlaws (`woo`), High Limit Racing (`high_limit`) |
@@ -271,8 +282,8 @@ one match, and later one alert:
    rail of what else is live and what is next. See `docs/COMMAND_CENTER.md`. Adds `priority` (an
    ordered list of `league:team` and league/series keys) to `sports.follow`; documents without it
    load with an empty ranking.
-5. **Later:** college football, more leagues, optional outside schedule data to confirm start
-   times, auto-record rules built on top of matches.
+5. **Later:** more leagues, optional outside schedule data to confirm start times, auto-record
+   rules built on top of matches.
 
 ## 7. Out of scope
 

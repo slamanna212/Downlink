@@ -17,6 +17,7 @@ import { useFollowedMatches } from '../sports/useFollowedMatches';
 import { assign, liveCandidates, type AssignPlan, type ScreenTile } from './assign';
 import { RailRow } from './RailRow';
 import { RailToggleButton, Section, useRailToggle } from './RailParts';
+import { useRemoteCenter } from '../remote/surface';
 import classes from './Command.module.css';
 
 const HORIZON_HOURS = 48;
@@ -40,6 +41,10 @@ interface Intent {
  */
 export function SportsCommandPage() {
   const [railOpen, setRailOpen] = useRailToggle();
+  useRemoteCenter(
+    { id: 'sports', name: t('command.sports.title'), rail: railOpen, ticker: null, overflow: [], canAdd: false },
+    { run: (op) => op.op === 'rail' && setRailOpen(op.on) },
+  );
   const [intent, setIntent] = useState<Intent>(() => ({ pins: new Map(), dismissed: new Set(), drop: 0 }));
   const tilesRef = useRef<Map<number, unknown>>(new Map());
 
@@ -65,6 +70,7 @@ export function SportsCommandPage() {
 
   return (
     <MultiviewScreen
+      title={t('command.sports.title')}
       sideWidth={railOpen ? dl.layout.commandRail : 0}
       onManualSet={onManualSet}
       onManualRemove={onManualRemove}

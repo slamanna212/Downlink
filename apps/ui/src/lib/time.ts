@@ -76,6 +76,13 @@ export function formatDuration(totalSeconds: number): string {
   return h > 0 ? `${h}:${pad(m)}:${pad(sec)}` : `${m}:${pad(sec)}`;
 }
 
+/** Always hours, minutes and seconds: 00:14:32 (stream info session age). */
+export function formatUptime(totalSeconds: number): string {
+  const s = Math.max(0, Math.floor(totalSeconds));
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${pad(Math.floor(s / 3600))}:${pad(Math.floor((s % 3600) / 60))}:${pad(s % 60)}`;
+}
+
 /** Compact span for lists: "3h 10m", "2h", "55m" (rounded to the minute, at least 1m). */
 export function formatSpan(totalSeconds: number): string {
   const mins = Math.max(1, Math.round(totalSeconds / 60));

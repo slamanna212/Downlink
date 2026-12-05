@@ -25,7 +25,7 @@ test('player: audio, subtitle and stream menus switch tracks and streams', async
   await expect(page.getByRole('menu')).toHaveCount(0);
   await page.keyboard.press('t');
   await page.getByRole('menuitem', { name: /Teletext 888/ }).click();
-  await page.getByRole('button', { name: 'Stream' }).click();
+  await page.getByRole('button', { name: 'Stream', exact: true }).click();
   await expect(page.getByText('Switching changes the stream for everyone watching this channel.')).toBeVisible();
   await page.getByRole('menuitem', { name: /Backup A/ }).click();
   await expect.poll(async () => (await calls(page)).includes('switch_stream')).toBe(true);
@@ -50,18 +50,20 @@ test('multiview: add a tile from the picker without any play while browsing, lis
   const tiles = page.locator('[role=group][aria-label^="Slot"]');
   await expect(tiles).toHaveCount(1); // one channel fills the view, no empty slots to pick a grid for
   const before = await plays();
-  await page.getByRole('button', { name: 'Add channel' }).click();
+  await page.getByRole('button', { name: /^Add channels/ }).click();
   await page.getByLabel('Search channels').fill('Cobalt');
   await page.waitForTimeout(400);
   expect(await plays()).toBe(before); // browsing the picker is SQLite only (rule 4)
   await page.getByRole('option', { name: /Cobalt Sports/ }).first().click();
   await expect(page.getByRole('group', { name: /Slot 2: Cobalt Sports/ })).toBeVisible();
-  const picker = page.getByRole('dialog', { name: /Add channel/ });
-  await expect(picker.getByText(/2 of 4 in use/)).toBeVisible();
-  await page.getByRole('button', { name: /Add channel/ }).click();
-  await expect(picker).toBeHidden();
+  const drawer = page.getByRole('complementary', { name: 'Add channels' });
+  await expect(drawer.getByText('2 more available')).toBeVisible();
+  await drawer.getByRole('button', { name: 'Done' }).click();
+  await expect(drawer).toBeHidden();
   await expect(tiles).toHaveCount(2); // reflowed side by side on its own
-  await expect(page.getByRole('radiogroup', { name: 'Layout (L)' })).toHaveCount(0); // two tiles have one layout
+  const layouts = page.getByRole('radiogroup', { name: 'Layout (L)' });
+  await expect(layouts.getByRole('radio', { name: /Featured/ })).toBeDisabled(); // two tiles: grid or picture in picture
+  await expect(layouts.getByRole('radio', { name: /PiP/ })).toBeEnabled();
   await page.keyboard.press('2');
   await expect.poll(async () => (await calls(page)).includes('multiview_set_audio')).toBe(true);
   await page.keyboard.press('Escape');

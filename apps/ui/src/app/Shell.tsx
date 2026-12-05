@@ -21,6 +21,7 @@ import { useDetailStore } from '../store/detail';
 import { useInfoStore } from '../store/info';
 import { whenIdle } from '../lib/perf';
 import { openPalette } from '../lib/palette';
+import { useRemoteBridge } from '../features/remote/bridge';
 import classes from './Shell.module.css';
 
 const CommandPalette = lazy(() => import('../features/palette/CommandPalette').then((m) => ({ default: m.CommandPalette })));
@@ -166,6 +167,7 @@ export function Shell() {
   useAutoDensity();
   useDeepLinks();
   useEscapeBack();
+  useRemoteBridge();
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const density = useUiStore((s) => s.density);

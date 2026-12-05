@@ -43,7 +43,9 @@ The reference uses synthetic channel names. Where this file and the reference di
 `--dl-accent #9D8CFF` (focus ring, progress, selected indicator, primary fill) ·
 `--dl-accent-hover #B5A8FF` · `--dl-accent-pressed #8571F5` · `--dl-accent-text #BDB2FF` (accent text/icons:
 catch-up, playing row, links) · `--dl-on-accent #120A33` (text on accent fill, never elsewhere) ·
-`--dl-accent-bar` (accent at 55%: info panel buffer graph bars only; a data mark, not a tint).
+`--dl-accent-bar` (accent at 55%: info panel buffer graph bars only; a data mark, not a tint) ·
+`--dl-check-locked #5442B8` (a checked checkbox that cannot be unchecked: the main channel in the multiview drawer) ·
+`--dl-progress-track` (white 12%: multiview tile programme progress track).
 
 ### Third-party brand
 - Plex `--dl-plex` (`#E5A00D`): the Plex chevron mark on the player's open-in-Plex icon button (`IconPlex`). A
@@ -241,8 +243,17 @@ Sizes: xs 28 · sm 32 · **md 36 (default)** · lg 44 (on video, empty states) �
   Drag pans and seeks on release; click seeks. Left label playhead clock, right label `−m:ss` behind
   live. ←/→ ±10 s, Shift ±60 s, repeats gathered into one seek. Go live (live variant, `End`) whenever
   behind live. VOD/recordings keep the position bar: position (accent), buffered (white 32%), thumb + time
-  tooltip. Info panel 380 px right, mono values, then
-  a BUFFER · n s graph (last 30 samples at 1 Hz, 36 px bars, `--dl-accent-bar`). Channel logo (tv size) left of the badge row and title; no separate zap pill.
+  tooltip. **Stream info** (I): 380 px panel on the right (overlay glass, hairline-strong, radius 12, `lg` shadow).
+  Head "Stream info" (15/600), a subtle xs Copy button (copies diagnostics; "Copied" with a check for 1.5 s)
+  and an xs close. Health line on a status tint: Playing smoothly (ok) · Dropping frames / Buffering (warn) ·
+  Playback failed (live) · Paused / Stopped (neutral), with "n dropped · A/V +n ms" on the right while
+  playing. Then a 2×2 grid of headline cards (white 4% on a hairline, radius 8: 12 px dim label, 22/650
+  value with a 13 px dim unit, 12 px faint subtitle): Picture, Bitrate, Video, Audio. A Buffer card (last 30
+  samples at 1 Hz, 36 px bars, `--dl-accent-bar`). Sections with 12 px caps faint titles and a 14 px icon,
+  sans rows (13 px, dim key, 500 value, white-4% dividers): Video, RTX Video, Audio, Network, Source.
+  RTX Video shows only while Super Resolution or RTX HDR is on: Super Resolution + Output rows only with
+  Super Resolution, RTX HDR + Display rows only with RTX HDR. Footer: Geist Mono 11 faint "Session
+  7f3a·c21e · up 00:14:32" (a local random tag, not a server id). Channel logo (tv size) left of the badge row and title; no separate zap pill.
   Number entry pill top-right (Geist Mono 36) with accent caret.
 
 ## 9. Multiview
@@ -253,39 +264,57 @@ In 1.0 (PLAN §1.5, §4.11, D17).
   second arrangement also offer "featured", one large tile plus the rest: 3–4 = side column, 5 = bottom
   strip, 6 and 8 = L border. Two tiles also offer "picture in picture": the first fills the view and the
   second floats bottom right over it (16:9, `max(15rem, 25%)` wide, 2×`xl` in from the right and 3×`xl` up from the bottom so it clears the
-  toolbar, square corners, `lg`
+  bar, square corners, `lg`
   shadow); its native surface is raised above the main one, make main swaps them, and the main tile's
   programme strip stops short of it. Max 4 tiles (9 if hardware allows). 4 px gaps on `--dl-multiview-canvas`.
   The canvas covers the whole view except the rects of tiles showing video (one SVG path with holes), so
   gaps, centred short rows and loading tiles never show the desktop through the transparent window.
-- One tile audible: AUDIO badge (accent tint) top-right; others show a muted icon. "Audio follows focus" on.
+- One tile audible: AUDIO badge (glass pill, volume icon, accent text) next to the label pill. "Follow focus" on.
 - Active tile: **no ring, border or wash** in any state (rest, hover, keyboard focus, idle, TV). The tile
   marks itself with `data-active`, which the global focus ring does not match; only the audio badge shows it.
-- Tile label pill top-left (`--dl-glass`, bare logo 48×24 with no plate, number, name). Programme + progress on scrim at bottom.
-- Hover / keyboard-focus actions centred: listen, make main, full screen, replace, remove (remove in live-text).
-  Buttons sit on `--dl-tile-btn` (hover `--dl-tile-btn-hover`, pressed `--dl-tile-btn-pressed`) with a hairline.
-- Idle chrome: after `controlsIdleMs` without input the audio indicator, label pill, programme strip, tile actions and toolbar
-  fade out and the cursor hides; any mouse/key input brings them back. The toolbar stays while the pointer
-  is on it or a picker is open.
-- Stream budget: picker footer only, "Uses 1 stream · 3 of 4 in use". The toolbar shows no count.
+- Tile top row (10 px in): label pill (32 px, `--dl-glass`, bare logo 36×22, number, name), audio badge, and
+  at the right an action group on `--dl-tile-btn` with a hairline-strong border (radius 10, 4 px padding) of
+  xs (28 px) icon buttons: listen, make main, replace, watch full screen, remove (live text). All three show
+  on hover or keyboard focus only. Double-click makes a tile main.
+- Programme strip at the bottom on `--dl-scrim`: title (13/600), "n min left" (12 dim), 2 px progress
+  (`--dl-accent` on `--dl-progress-track`).
+- Idle: after `controlsIdleMs` without input the cursor hides and the programme strips fade (a hovered tile
+  keeps its strip until then).
+- Stream budget: the bar shows "3 of 4 streams" under the wall name; the drawer footer shows budget dots and
+  "1 more available" / "Stream limit reached".
 - Stream-limit tile: amber gauge icon, "Your server is at its stream limit", one sentence, Replace channel / Remove tile.
-- Add picker: popover anchored to the toolbar "Add channel" button (or the single empty slot when nothing
-  plays). Each row has a checkbox on the right, checked for channels on screen; checking adds the channel
-  to the first free slot, unchecking removes its tile (the main player's channel is checked and locked).
-  The popover stays open across picks and closes on an outside click, Esc, or the Add channel button.
-  Unchecked rows disable when the budget is used up. Search + Favourites / Recent / All; bare logos (no
-  plate). Each row shows the programme on now under the name (12 px, dim).
-- Replace picker (tile action / stream-limit tile): same list, single pick, closes on pick; on-screen
-  channels disabled with "Already in slot N".
+- Channel drawer: 380 px on the right over the wall (above the docked bar), `--dl-surface-1`, hairline left
+  border, `lg` shadow, over a `--dl-art-hover` backdrop that closes it. Head: title (15/650) + 12 px dim
+  subtitle, sm close. Search (36 px on surface-0, border) and pill tabs Favorites / Recent / All (28 px,
+  radius 14; selected on `--dl-border`; none selected while searching). Rows 52 px: bare logo 44×26,
+  number, name (14/500) and the programme on now (12 dim).
+  Add (bar "Add channels", N, or the empty slot): an 18 px checkbox per row (accent when checked,
+  `--dl-check-locked` + "Main" for the main channel); checking adds to the first free slot, unchecking
+  removes; on-screen rows on `--dl-accent-wash`; unchecked rows dim (45%) when the budget is used. Stays open
+  across picks; Done, Esc, the close button or the backdrop close it.
+  Replace (tile action / stream-limit tile): "Replace {channel}", "Tile N · pick a channel"; single pick,
+  closes on pick; on-screen rows dimmed and disabled with "Main" / "Tile N".
 - Tiles never show subtitles or captions (the tile profile sets `sid=no`); full screen to use them. Make main only swaps grid positions; no stream restarts.
-- Floating toolbar bottom centre: Add channel (N), layout segmented (icons; only when the count has more than
-  one layout), audio-follows-focus switch, Exit (Esc).
-- Keys: 1–9 focus · A audio · Enter make main · F full screen · Del remove · N add channel · L cycle layout · Esc exit.
+- Control bar, three columns. Left: subtle sm "Player" (back to the player; "Channels" when nothing
+  plays; Esc), a hairline divider, wall name (14/600: "Multiview", My sports or the center's name) over
+  "n of N streams". Centre: layout segmented with icon + label, Featured / Grid / PiP, always all three;
+  ones the tile count lacks are disabled with a tooltip saying why. A wall starts in Featured when its tile
+  count has it (3–6, 8) and in Grid otherwise, and falls back the same way when the picked layout stops
+  existing for the count. L cycles in the same order. Right: filled sm "Add channels" (N, the
+  view's primary), subtle sm "Follow focus" toggle (headphones; accent tint when on), page extras (save
+  icon buttons, ticker and rail toggles), full screen.
+  Windowed the bar is docked under the wall (64 px, `--dl-surface-0`, hairline top). In full screen (F11 or
+  the bar button) the nav rail goes, the wall fills the window and the bar (128 px on `--dl-player-scrim`)
+  hides until the pointer comes within 120 px of the bottom edge, hiding again 700 ms after it leaves; it
+  stays while a drawer is open. Entering full screen shows a hint pill for 3 s: "Move the pointer to the
+  bottom edge for controls · Esc exits full screen".
+- Keys: 1–9 focus · A audio · Enter make main · F full screen · Del remove · N add channels · L cycle layout ·
+  Esc closes the drawer, then leaves full screen, then exits.
 - Entry: grid icon in the player control bar; "Add to multiview" in the channel context menu.
 
 ### 9.1 Command center (docs/COMMAND_CENTER.md)
 - Multiview plus a right rail, `layout.commandRail` (320 px) on `--dl-surface-1` with a hairline left border.
-  The grid and the floating toolbar sit to its left. R or the toolbar button hides it.
+  The grid and the control bar sit to its left; the channel drawer covers it while open. R or the bar button hides it.
 - Rail head: title (md, 650) and a subtle xs "Rank" button. Sections On screen / Also live / Up next with
   12 px caps labels and a faint count.
 - Row: bare logo 48×24, title (sm, 600; the programme subtitle when there is one), meta line (xs, dim:
@@ -302,14 +331,14 @@ In 1.0 (PLAN §1.5, §4.11, D17).
   feeds" button with an RSS icon.
 - **Ticker**: 36 px strip under the wall on `--dl-surface-1` with a hairline top border; a 12 px caps
   "Headlines" label on `--dl-accent-tint`; items sm with an xs/650 dim source, separated by hairlines,
-  crawling right to left (paused on hover/focus; static under reduced motion). The toolbar sits above
+  crawling right to left (paused on hover/focus; static under reduced motion). The control bar sits above
   it. Toolbar news button (subtle sm, pressed while shown) toggles it.
 - **Feed manager**: Mantine modal (lg). Help sentence, then Feed address + filled "Add feed"; lists
   "In this command center" (refresh, detach) and "Your other feeds" (add, delete in danger) in hairline
   boxes; a failing feed shows its last error in `--dl-warn`; a key icon marks an address with a secret.
-- Saving (multiview toolbar, before Exit): default sm "Save as command center" with a floppy icon on a
-  wall that was never saved; on a saved one, "Save changes" (only after a hand edit) and a subtle sm
-  "Save as new" icon button. The name dialog is a Mantine modal: Name field (80 characters), Cancel
+- Saving (multiview bar, right group): a subtle sm floppy icon button, "Save as command center" (opens the
+  name dialog) on a wall that was never saved; on a saved one the floppy is "Save changes" (one click,
+  enabled after a hand edit) next to a subtle sm "Save as new" icon button. The name dialog is a Mantine modal: Name field (80 characters), Cancel
   (subtle) and Save (filled).
 - **Command center page** (`/command`, nav entry with `IconLayoutDashboard`; a regular page with the
   nav rail): 28/650 title and one dim line, then a grid of cards (`minmax(15rem, 1fr)`, md gap). Card
@@ -363,3 +392,34 @@ cratered, banded planet tracks a satellite across the night sky, and the orbit f
 - Timing: on screen at least 1.2 s, "Ready" holds 600 ms, then the 240 ms route fade. On failure the form
   returns with every field filled in and the error shown. On the first source the rail and status banner stay
   hidden (`ui.firstSync`).
+
+## 13. Phone remote (docs/REMOTE.md)
+
+Settings → Remote turns on a LAN server and shows how to pair: a QR code of the address, the address
+with a copy button, and a 4-digit code with "New code". Under it, the firewall row (status, and an
+"Allow through firewall" button that asks the OS for permission) and the list of paired phones
+(name, "Connected now" or last used, Remove).
+
+The phone page (`remote.html`) is its own small app on the same theme and tokens, built for one hand:
+
+- **Pairing:** logo, address, the 4-digit code in boxes and a 3×4 keypad. Wrong codes say so; too many
+  wrong tries lock that phone out for a minute.
+- **Header:** computer name, "Connected · {view}" with a green dot (amber while reconnecting), and
+  Disconnect. Below it, a segmented control (Player · Multiview · Command center) that follows what the
+  computer shows; tapping a segment only changes what the phone shows.
+- **Player:** programme art card with a state pill, badges, title, episode and next line, the timeline
+  (tap to seek when seekable), a five-slot transport (start over, −10, play/pause in Iris, +10, LIVE),
+  CH and volume rockers around Guide and Channel number, rows for subtitles, audio and stream, and
+  action tiles (Info, Multiview, Streams on live channels, Full screen). Controls appear only when they work on
+  screen too.
+- **Multiview / Command center:** a map of the wall in its real layout (tap to focus), the focused tile
+  card (Listen, Make main, Replace, Full screen, Remove), layout segments, switches (audio follows focus,
+  rail, headlines ticker), Add channels, Save, Exit. Command centers are chips; saved centers list their
+  channels that aren't on screen.
+- **Sheets** slide up from the bottom: audio, subtitles, streams, stream info (same model as the on-screen
+  panel, with a "Show on screen" switch), channel number keypad, guide (Live / VOD / DVR), channel picker,
+  and the name prompt for saving a center.
+
+Nothing done from the phone wakes the on-screen controls: a phone pause doesn't show the player bar,
+zaps and channel numbers skip the on-screen zap list and number entry, and a player opened from the
+phone starts with its controls hidden. Touch targets are at least 44 px; transport 52–68 px.

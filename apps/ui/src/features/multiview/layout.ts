@@ -25,10 +25,16 @@ const area = (c0: number, c1: number, r0: number, r1: number): GridArea => ({
   gridRow: `${r0} / ${r1}`,
 });
 
-/** Layout styles that exist for `count` tiles; 'grid' always comes first. */
+/** Layout styles that exist for `count` tiles, in picker order: featured (when it exists), grid, pip. */
 export function stylesFor(count: number): LayoutStyle[] {
   if (count === 2) return ['grid', 'pip'];
-  return [3, 4, 5, 6, 8].includes(count) ? ['grid', 'featured'] : ['grid'];
+  return [3, 4, 5, 6, 8].includes(count) ? ['featured', 'grid'] : ['grid'];
+}
+
+/** The layout a wall starts with, and falls back to when the picked one does not exist for `count`:
+ *  featured where it exists, else grid. */
+export function defaultStyle(count: number): LayoutStyle {
+  return stylesFor(count)[0] ?? 'grid';
 }
 
 /** Tiles per row for an even grid: as square as possible, longer rows first. */
@@ -95,7 +101,7 @@ function pip(): LayoutSpec {
   };
 }
 
-/** Grid template and per-position placement for `count` tiles; falls back to 'grid' when `style` does not exist. */
+/** Grid template and per-position placement for `count` tiles; an even grid when `style` does not exist for it. */
 export function layoutFor(count: number, style: LayoutStyle): LayoutSpec {
   const n = Math.max(1, count);
   if (style === 'grid' || !stylesFor(n).includes(style)) return grid(n);

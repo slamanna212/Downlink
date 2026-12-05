@@ -1,14 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { gridRows, layoutFor, nextStyle, stylesFor } from './layout';
+import { defaultStyle, gridRows, layoutFor, nextStyle, stylesFor } from './layout';
 
 describe('multiview layout', () => {
   it('offers a featured option only where one exists', () => {
     expect(stylesFor(1)).toEqual(['grid']);
     expect(stylesFor(2)).toEqual(['grid', 'pip']);
-    expect(stylesFor(3)).toEqual(['grid', 'featured']);
-    expect(stylesFor(4)).toEqual(['grid', 'featured']);
+    expect(stylesFor(3)).toEqual(['featured', 'grid']);
+    expect(stylesFor(4)).toEqual(['featured', 'grid']);
     expect(stylesFor(7)).toEqual(['grid']);
     expect(stylesFor(9)).toEqual(['grid']);
+  });
+
+  it('defaults to featured where it exists, else grid', () => {
+    expect(defaultStyle(1)).toBe('grid');
+    expect(defaultStyle(2)).toBe('grid');
+    expect([3, 4, 5, 6, 8].map(defaultStyle)).toEqual(['featured', 'featured', 'featured', 'featured', 'featured']);
+    expect(defaultStyle(7)).toBe('grid');
   });
 
   it('balances grid rows, longer rows first', () => {
