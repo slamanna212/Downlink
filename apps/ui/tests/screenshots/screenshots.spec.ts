@@ -140,3 +140,43 @@ test('command center with news feed', async ({ page }) => {
   await fakeVideo(page, '[role=group][aria-label^="Slot"]', [videoFrame(1), videoFrame(2), videoFrame(3), videoFrame(4)]);
   await shoot(page, 'command-center');
 });
+
+test('stream stats', async ({ page }) => {
+  await open(page, '/channels');
+  await page.locator('[role=list] [data-index="8"]').focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/player/);
+  await expect(page.locator('[data-video-rect]')).toBeVisible();
+  await page.waitForTimeout(800);
+  await page.keyboard.press('i');
+  await expect(page.getByRole('complementary', { name: 'Stream info' })).toBeVisible();
+  await page.waitForTimeout(14000); // 1 Hz stats ticks so the buffer graph has history
+  await fakeVideo(page, '[data-video-rect]');
+  await page.mouse.move(900, 600);
+  await page.mouse.move(910, 610);
+  await shoot(page, 'stream-stats');
+});
+
+// Phone remote: rendered from its Storybook stories (the real page needs the desktop app's LAN server).
+const STORYBOOK = 'http://localhost:6006';
+for (const [story, name] of [
+  ['live-playing', 'remote-player'],
+  ['multiview', 'remote-multiview'],
+  ['guide-sheet', 'remote-guide'],
+  ['pairing', 'remote-pairing'],
+] as const) {
+  test(`phone remote: ${story}`, async ({ page }) => {
+    await page.setViewportSize({ width: 480, height: 940 });
+    await page.goto(`${STORYBOOK}/iframe.html?id=remote-phone--${story}&viewMode=story`);
+    const phone = page.locator('#storybook-root div[style*="width: 390px"]').first();
+    await expect(phone).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    await page.waitForTimeout(1200);
+    // The pairing screen prints the page's host; show a LAN address instead of Storybook's.
+    await page.evaluate(() => {
+      const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) n.textContent = n.textContent!.replace(location.host, '192.168.1.42:47821');
+    });
+    await phone.screenshot({ path: `${OUT}/${name}.png` });
+  });
+}
