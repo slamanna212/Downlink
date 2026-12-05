@@ -22,11 +22,20 @@ runs:
           exit 1
         fi
 
+    # The bundle copies Debian's FFmpeg, TLS and parser libraries, so a cache keyed only on our pins would
+    # freeze them at the first build. Key on the archive state too: a Debian point release or security
+    # update (new InRelease) rebuilds the bundle against the patched packages.
+    - id: debian
+      shell: bash
+      run: |
+        apt-get update -qq
+        echo "archive=$(cat /var/lib/apt/lists/*_InRelease | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+
     - id: cache
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
       with:
         path: tools/mpv/out/linux/lib
-        key: libmpv-linux-${{ hashFiles('tools/mpv/pins.env', 'tools/mpv/build-linux.sh', 'tools/mpv/linux.sh', 'tools/mpv/patches/**') }}
+        key: libmpv-linux-${{ hashFiles('tools/mpv/pins.env', 'tools/mpv/build-linux.sh', 'tools/mpv/linux.sh', 'tools/mpv/patches/**') }}-${{ steps.debian.outputs.archive }}
 
     - name: Build libmpv (cache miss)
       if: steps.cache.outputs.cache-hit != 'true'

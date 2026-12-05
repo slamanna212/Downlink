@@ -474,13 +474,23 @@ fn recording_base(url: &Url) -> Url {
     base
 }
 
-/// Give the player a local URL and keep per-file credentials inside the proxy.
+/// True when the plan's own address is on its source's pinned HTTPS origin. The player has no
+/// pin integration, so such a stream always goes through the proxy's pinned client.
+fn pinned_origin(plan: &PlayPlan) -> bool {
+    plan.tls_pin.as_ref().is_some_and(|pin| {
+        Url::parse(&plan.url).is_ok_and(|url| url.scheme() == "https" && pin.matches(&url))
+    })
+}
+
+/// Give the player a local URL and keep per-file credentials and certificate pins inside the
+/// proxy.
 pub async fn prepare(
     plan: &mut PlayPlan,
     recording: bool,
     app: Option<AppHandle>,
 ) -> Result<Option<HlsProxy>> {
-    if plan.headers.is_empty() && !recording {
+    let pinned_origin = pinned_origin(plan);
+    if plan.headers.is_empty() && !recording && !pinned_origin {
         return Ok(None);
     }
     let root = match Url::parse(&plan.url) {
@@ -495,7 +505,8 @@ pub async fn prepare(
         Err(_) => return Ok(None),
     };
     let expected_playlist = plan.surface == Surface::Hls || is_playlist_url(&root);
-    if !matches!(root.scheme(), "https" | "http") || (plan.headers.is_empty() && !expected_playlist)
+    if !matches!(root.scheme(), "https" | "http")
+        || (plan.headers.is_empty() && !expected_playlist && !pinned_origin)
     {
         return Ok(None);
     }
@@ -562,7 +573,8 @@ pub async fn prepare(
     };
     if expected_playlist && pin.is_some() {
         // Surface a changed certificate before starting a known playlist. Generic streams
-        // are classified only when the player requests them.
+        // are classified only when the player requests them, and a changed certificate fails
+        // that first request before any media bytes reach the player.
         let response = upstream.fetch(upstream.root.clone(), None).await?;
         upstream.initial_playlist = Mutex::new(Some(response));
     }
@@ -879,5 +891,243 @@ mod tests {
         assert!(other.received_requests().await.unwrap().iter().all(|req| {
             !req.headers.contains_key("x-api-key") && !req.headers.contains_key("referer")
         }));
+    }
+}
+
+/// A saved certificate pin is enforced on headerless playback too (Xtream live, plain M3U): the
+/// player has no pin integration, so a pinned origin always goes through the proxy. Against a
+/// local rustls server with the synthetic self-signed fixtures from `downlink-core`.
+#[cfg(test)]
+mod pin_tests {
+    use super::*;
+    use downlink_core::source::PlayProfile;
+    use rustls::pki_types::pem::PemObject;
+    use rustls::pki_types::{CertificateDer, PrivateKeyDer};
+    use std::io::{Read, Write};
+    use std::sync::atomic::AtomicUsize;
+    use wiremock::matchers::path;
+    use wiremock::{Mock, MockServer, ResponseTemplate};
+
+    fn fx(name: &str) -> Vec<u8> {
+        std::fs::read(format!(
+            "{}/../../crates/downlink-core/tests/fixtures/tls/{name}",
+            env!("CARGO_MANIFEST_DIR")
+        ))
+        .unwrap()
+    }
+
+    fn fingerprint(cert: &str) -> String {
+        String::from_utf8(fx(&format!("{cert}.sha256")))
+            .unwrap()
+            .trim()
+            .to_owned()
+    }
+
+    fn config(cert: &str) -> Arc<rustls::ServerConfig> {
+        let certs = CertificateDer::pem_slice_iter(&fx(&format!("{cert}.crt")))
+            .collect::<std::result::Result<Vec<_>, _>>()
+            .unwrap();
+        let key = PrivateKeyDer::from_pem_slice(&fx(&format!("{cert}.key"))).unwrap();
+        Arc::new(
+            rustls::ServerConfig::builder_with_provider(Arc::new(
+                rustls::crypto::aws_lc_rs::default_provider(),
+            ))
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_no_client_auth()
+            .with_single_cert(certs, key)
+            .unwrap(),
+        )
+    }
+
+    /// HTTPS server: `/live.m3u8` is a one-segment playlist, `/seg.ts` and `/live/1.ts` are
+    /// media, `/hop.ts` redirects to `redirect`. Counts requests that completed a handshake.
+    struct TlsServer {
+        port: u16,
+        hits: Arc<AtomicUsize>,
+    }
+
+    impl TlsServer {
+        fn start(cert: &str, redirect: Option<String>) -> Self {
+            let listener = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+            let port = listener.local_addr().unwrap().port();
+            let cfg = config(cert);
+            let hits = Arc::new(AtomicUsize::new(0));
+            let counter = hits.clone();
+            std::thread::spawn(move || {
+                for stream in listener.incoming() {
+                    let Ok(tcp) = stream else { continue };
+                    let (cfg, counter, redirect) = (cfg.clone(), counter.clone(), redirect.clone());
+                    std::thread::spawn(move || {
+                        let Ok(conn) = rustls::ServerConnection::new(cfg) else {
+                            return;
+                        };
+                        let mut tls = rustls::StreamOwned::new(conn, tcp);
+                        let mut buf = [0u8; 4096];
+                        let Ok(n) = tls.read(&mut buf) else { return };
+                        counter.fetch_add(1, Ordering::SeqCst);
+                        let request = String::from_utf8_lossy(&buf[..n]);
+                        let target = request.split_whitespace().nth(1).unwrap_or("/").to_owned();
+                        let response = match (target.as_str(), &redirect) {
+                            ("/live.m3u8", _) => ok("#EXTM3U\n#EXTINF:1,\nseg.ts\n"),
+                            ("/seg.ts", _) => ok("segment"),
+                            ("/live/1.ts", _) => ok("stream-bytes"),
+                            ("/hop.ts", Some(to)) => format!(
+                                "HTTP/1.1 302 Found\r\nLocation: {to}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                            ),
+                            _ => "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_owned(),
+                        };
+                        let _ = tls.write_all(response.as_bytes());
+                        let _ = tls.flush();
+                    });
+                }
+            });
+            Self { port, hits }
+        }
+
+        fn url(&self, path: &str) -> String {
+            format!("https://127.0.0.1:{}{path}", self.port)
+        }
+
+        fn hits(&self) -> usize {
+            self.hits.load(Ordering::SeqCst)
+        }
+    }
+
+    fn ok(body: &str) -> String {
+        format!(
+            "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        )
+    }
+
+    fn headerless(url: String, surface: Surface, pin: Option<tls::Pin>) -> PlayPlan {
+        PlayPlan {
+            url,
+            tls_pin: pin,
+            headers: vec![],
+            surface,
+            profile: PlayProfile::Live,
+            session: None,
+            redact: Default::default(),
+            needs_redirect_resolve: false,
+            unknown_profile: false,
+        }
+    }
+
+    fn pin_for(server: &TlsServer, cert: &str) -> tls::Pin {
+        tls::Pin::new(&server.url("/"), fingerprint(cert), Some(7)).unwrap()
+    }
+
+    async fn local_get(url: &str) -> reqwest::Response {
+        reqwest::get(url).await.unwrap()
+    }
+
+    #[tokio::test]
+    async fn headerless_pinned_hls_goes_through_the_pinned_proxy() {
+        let server = TlsServer::start("a", None);
+        let mut plan = headerless(
+            server.url("/live.m3u8"),
+            Surface::Hls,
+            Some(pin_for(&server, "a")),
+        );
+        let _proxy = prepare(&mut plan, false, None).await.unwrap().unwrap();
+        assert!(plan.url.starts_with("http://127.0.0.1:"), "{}", plan.url);
+        let body = local_get(&plan.url).await.text().await.unwrap();
+        assert!(body.starts_with("#EXTM3U\n"), "{body}");
+        let segment = body.lines().last().unwrap();
+        assert!(segment.starts_with("http://127.0.0.1:"), "{segment}");
+        assert_eq!(local_get(segment).await.text().await.unwrap(), "segment");
+    }
+
+    #[tokio::test]
+    async fn headerless_pinned_hls_with_a_changed_certificate_fails_before_playback() {
+        let server = TlsServer::start("b", None);
+        let mut plan = headerless(
+            server.url("/live.m3u8"),
+            Surface::Hls,
+            Some(pin_for(&server, "a")),
+        );
+        let Err(error) = prepare(&mut plan, false, None).await else {
+            panic!("a changed certificate must refuse the play");
+        };
+        assert_eq!(error.message, "The server's certificate changed.");
+        assert_eq!(error.source_id(), Some(7));
+        assert_eq!(server.hits(), 0);
+    }
+
+    #[tokio::test]
+    async fn headerless_pinned_direct_stream_goes_through_the_pinned_proxy() {
+        let server = TlsServer::start("a", None);
+        let mut plan = headerless(
+            server.url("/live/1.ts"),
+            Surface::Ts,
+            Some(pin_for(&server, "a")),
+        );
+        let _proxy = prepare(&mut plan, false, None).await.unwrap().unwrap();
+        assert!(plan.url.starts_with("http://127.0.0.1:"), "{}", plan.url);
+        // Nothing is requested upstream until the player asks.
+        assert_eq!(server.hits(), 0);
+        assert_eq!(
+            local_get(&plan.url).await.text().await.unwrap(),
+            "stream-bytes"
+        );
+    }
+
+    #[tokio::test]
+    async fn headerless_pinned_direct_stream_with_a_changed_certificate_serves_no_media() {
+        let server = TlsServer::start("b", None);
+        let mut plan = headerless(
+            server.url("/live/1.ts"),
+            Surface::Ts,
+            Some(pin_for(&server, "a")),
+        );
+        let _proxy = prepare(&mut plan, false, None).await.unwrap().unwrap();
+        let response = local_get(&plan.url).await;
+        assert_eq!(response.status(), StatusCode::BAD_GATEWAY);
+        assert!(response.bytes().await.unwrap().is_empty());
+        assert_eq!(server.hits(), 0);
+    }
+
+    #[tokio::test]
+    async fn pinned_origin_redirecting_to_another_origin_uses_the_anonymous_client() {
+        let cdn = MockServer::start().await;
+        Mock::given(path("/cdn.ts"))
+            .respond_with(ResponseTemplate::new(200).set_body_string("cdn-bytes"))
+            .expect(1)
+            .mount(&cdn)
+            .await;
+        let server = TlsServer::start("a", Some(format!("{}/cdn.ts", cdn.uri())));
+        let mut plan = headerless(
+            server.url("/hop.ts"),
+            Surface::Ts,
+            Some(pin_for(&server, "a")),
+        );
+        let _proxy = prepare(&mut plan, false, None).await.unwrap().unwrap();
+        assert_eq!(
+            local_get(&plan.url).await.text().await.unwrap(),
+            "cdn-bytes"
+        );
+        assert_eq!(server.hits(), 1);
+    }
+
+    #[tokio::test]
+    async fn unpinned_or_other_origin_headerless_streams_play_directly() {
+        let server = TlsServer::start("a", None);
+        let direct = server.url("/live/1.ts");
+        let mut unpinned = headerless(direct.clone(), Surface::Ts, None);
+        assert!(prepare(&mut unpinned, false, None).await.unwrap().is_none());
+        assert_eq!(unpinned.url, direct);
+
+        let other = tls::Pin::new("https://other.test/", fingerprint("a"), Some(7)).unwrap();
+        let mut elsewhere = headerless(direct.clone(), Surface::Ts, Some(other));
+        assert!(
+            prepare(&mut elsewhere, false, None)
+                .await
+                .unwrap()
+                .is_none()
+        );
+        assert_eq!(elsewhere.url, direct);
+        assert_eq!(server.hits(), 0);
     }
 }

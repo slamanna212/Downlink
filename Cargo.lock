@@ -1388,6 +1388,7 @@ dependencies = [
  "gtk",
  "hashlink",
  "reqwest",
+ "rustls",
  "serde",
  "serde_json",
  "tauri",
