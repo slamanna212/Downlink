@@ -18,7 +18,7 @@ pub const THRESHOLD: i64 = 50;
 
 /// Bump on any change to scoring or session rules here: stored matches are rebuilt at startup
 /// when this (or the catalog text) changes. See `catalog::fingerprint`.
-pub const MATCHER_VERSION: u32 = 4;
+pub const MATCHER_VERSION: u32 = 5;
 
 const TOKEN_TITLE: i64 = 40;
 const TOKEN_OTHER: i64 = 25;
@@ -299,12 +299,24 @@ fn resolved(league: &League, field: &[String]) -> Vec<Occ> {
                         || (p.start == o.start && p.end == o.end && p.level >= o.level))
             })
         })
+        .filter(|o| o.team != OTHER)
         .copied()
         .collect()
 }
 
+/// Team index of a league's `others` names: they shadow aliases inside them, then drop out.
+const OTHER: usize = usize::MAX;
+
 fn occurrences(league: &League, field: &[String]) -> Vec<Occ> {
     let mut out = Vec::new();
+    for p in &league.others {
+        out.extend(positions(field, &p.words).map(|start| Occ {
+            start,
+            end: start + p.words.len(),
+            team: OTHER,
+            level: Level::Strong,
+        }));
+    }
     for (i, t) in league.teams.iter().enumerate() {
         let tagged = t
             .strong
@@ -426,9 +438,10 @@ fn score_league(
     let mut versus_found = false;
     if league.kind == Kind::Team && !league.teams.is_empty() {
         let with_context = league_score >= CONTEXT;
-        // Title and subtitle first; the description only when those name no team.
+        // Title and subtitle first; the description only when those name no team, and never for
+        // place-name leagues (college: "From Panther Stadium in Prairie View, Texas").
         let mut levels = team_levels(league, &[&h.title, &h.subtitle]);
-        if levels.iter().all(Option::is_none) {
+        if !league.weak_short && levels.iter().all(Option::is_none) {
             levels = team_levels(league, &[&h.description]);
         }
         let vs = versus(league, &h.title, with_context)

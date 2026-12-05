@@ -87,6 +87,12 @@ struct RawLeague {
     exclude: Vec<String>,
     #[serde(default)]
     games: Vec<String>,
+    /// Team `short` names count only with league context, and never make another league's alias
+    /// shared. For leagues whose short names are places (college: "Michigan", "Miami").
+    #[serde(default)]
+    weak_short: bool,
+    #[serde(default)]
+    others: Vec<String>,
     #[serde(default, rename = "team")]
     teams: Vec<RawTeam>,
 }
@@ -166,6 +172,11 @@ pub struct League {
     /// when the title names no team. Without one of these, a team-league listing must name a
     /// team itself.
     pub games: Vec<Phrase>,
+    /// Team `short` names are weak, and teams are never read from the description.
+    pub weak_short: bool,
+    /// Team leagues: names outside the roster that contain a team's alias ("Alabama A&M"). An
+    /// alias inside one does not name that team.
+    pub others: Vec<Phrase>,
     pub teams: Vec<Team>,
 }
 
@@ -253,6 +264,12 @@ pub fn parse(text: &str) -> std::result::Result<Catalog, String> {
         if l.kind == "motorsport" && !l.teams.is_empty() {
             return Err(format!("motorsport league `{}` has teams", l.key));
         }
+        if l.kind == "motorsport" && (!l.others.is_empty() || l.weak_short) {
+            return Err(format!(
+                "motorsport league `{}` has team-only fields",
+                l.key
+            ));
+        }
         if l.kind == "motorsport" && !l.games.is_empty() {
             return Err(format!("motorsport league `{}` has games", l.key));
         }
@@ -287,6 +304,9 @@ pub fn parse(text: &str) -> std::result::Result<Catalog, String> {
                         "alias `{a}` is used by both `{other}` and `{}` in `{}`",
                         t.key, l.key
                     ));
+                }
+                if l.weak_short && std::ptr::eq(a, &t.short) {
+                    continue;
                 }
                 alias_leagues.entry(w).or_default().insert(l.key.as_str());
             }
@@ -323,14 +343,17 @@ pub fn parse(text: &str) -> std::result::Result<Catalog, String> {
             events: phrases(&l.events),
             exclude: phrases(&l.exclude),
             games: phrases(&l.games),
+            others: phrases(&l.others),
+            weak_short: l.weak_short,
             teams: l
                 .teams
                 .iter()
                 .map(|t| {
                     let mut strong = Vec::new();
                     let mut weak = Vec::new();
+                    let strong_short = (!l.weak_short).then_some(&t.short);
                     for a in std::iter::once(&t.name)
-                        .chain(std::iter::once(&t.short))
+                        .chain(strong_short)
                         .chain(t.aliases.iter())
                     {
                         let p = Phrase::new(a);
@@ -348,7 +371,8 @@ pub fn parse(text: &str) -> std::result::Result<Catalog, String> {
                     }
                     // A city or weak alias that is also a strong alias stays strong
                     // ("Liverpool" as both city and nickname).
-                    for a in t.city.iter().chain(t.weak.iter()) {
+                    let weak_short = l.weak_short.then_some(&t.short);
+                    for a in weak_short.into_iter().chain(&t.city).chain(&t.weak) {
                         let p = Phrase::new(a);
                         if !p.words.is_empty()
                             && !weak.iter().any(|w| w.words == p.words)
@@ -437,7 +461,21 @@ replay = ["Classic"]
         }
         assert!(!c.sessions.race.is_empty());
         // Every league the spec lists (docs/SPORTS.md §2.1, §2.2) is present with the right kind.
-        for k in ["nfl", "mlb", "nba", "nhl", "mls", "epl"] {
+        for k in [
+            "nfl",
+            "mlb",
+            "nba",
+            "nhl",
+            "mls",
+            "epl",
+            "laliga",
+            "bundesliga",
+            "seriea",
+            "ligue1",
+            "wnba",
+            "nwsl",
+            "cfb",
+        ] {
             let l = c.league(k).unwrap_or_else(|| panic!("missing {k}"));
             assert_eq!(l.kind, Kind::Team, "{k}");
             assert!(!l.teams.is_empty(), "{k} has no teams");
@@ -463,6 +501,8 @@ replay = ["Classic"]
             "dtm",
             "gtwc",
             "super_gt",
+            "elms",
+            "porsche_supercup",
             "motogp",
             "moto2",
             "moto3",
@@ -520,6 +560,129 @@ replay = ["Classic"]
         assert!(top("Giants at Cardinals").is_empty());
         assert_eq!(top("NFL Football: Giants at Cardinals")[0].0, "nfl");
         assert_eq!(top("MLB Baseball: Giants at Cardinals")[0].0, "mlb");
+    }
+
+    /// The leagues added with college football: guide title shapes, the teams they name, and
+    /// the place-name and lookalike rules (invented listings in real formats).
+    #[test]
+    fn added_leagues_guide_shapes() {
+        use crate::source::flags::LIVE;
+        use crate::sports::matcher::{Candidate, score_programme};
+        let c = catalog().unwrap();
+        let on = |title: &str, description: &str| -> Vec<(String, Vec<String>)> {
+            let cand = Candidate {
+                title,
+                description: Some(description),
+                channel_name: "Channel 5",
+                flags: LIVE,
+                ..Default::default()
+            };
+            score_programme(c, &cand, true)
+                .into_iter()
+                .map(|m| {
+                    let mut teams = m.teams;
+                    teams.sort();
+                    (m.league, teams)
+                })
+                .collect()
+        };
+        let one = |league: &str, teams: &[&str]| {
+            vec![(league.to_owned(), {
+                let mut v: Vec<String> = teams.iter().map(|t| (*t).to_owned()).collect();
+                v.sort();
+                v
+            })]
+        };
+
+        // College: school names count once the league is named.
+        assert_eq!(
+            on("College Football : Michigan at Ohio State", ""),
+            one("cfb", &["ohio_st", "michigan"])
+        );
+        assert_eq!(
+            on(
+                "College Football : Big 12 Championship: Texas Tech vs. Utah",
+                ""
+            ),
+            one("cfb", &["texas_tech", "utah"])
+        );
+        assert_eq!(
+            on("College Football : North Texas at Texas-San Antonio", ""),
+            one("cfb", &["utsa", "north_texas"])
+        );
+        // Without the league named, place names are nobody's: not college, not the pros.
+        assert!(on("Miami at Buffalo", "").is_empty());
+        // A lookalike lower-division school is not the FBS school, and the description's state
+        // does not name a team either: a league-only game.
+        assert_eq!(
+            on(
+                "College Football : Alabama A&M at Prairie View A&M",
+                "From Panther Stadium in Prairie View, Texas."
+            ),
+            one("cfb", &[])
+        );
+        assert!(on("College Football Live", "").is_empty());
+        assert!(
+            on(
+                "College Basketball : Duke Blue Devils vs. North Carolina Tar Heels",
+                ""
+            )
+            .is_empty()
+        );
+        // Pro nicknames stay strong: college never takes them.
+        assert_eq!(on("Broncos at Falcons", "")[0].0, "nfl");
+
+        // European soccer.
+        assert_eq!(
+            on("Serie A : Frosinone vs Inter", ""),
+            one("seriea", &["fro", "int"])
+        );
+        assert_eq!(
+            on("Bundesliga : Bayern vs Paderborn", ""),
+            one("bundesliga", &["fcb", "scp"])
+        );
+        assert!(on("Bundesliga 2 : Arminia Bielefeld vs Dynamo Dresden", "").is_empty());
+        assert_eq!(
+            on(
+                "LaLiga Football",
+                "From Santiago Bernabeu Stadium in Madrid, Spain."
+            ),
+            one("laliga", &["rma"])
+        );
+        assert_eq!(
+            on("LaLiga : Racing de Santander vs Deportivo", ""),
+            one("laliga", &["dep", "rac"])
+        );
+        assert_eq!(
+            on("Ligue 1 Football : Lyon vs Marseille", "")[0].0,
+            "ligue1"
+        );
+
+        // Women's leagues.
+        assert_eq!(on("WNBA Basketball : Liberty at Aces", "")[0].0, "wnba");
+        assert_eq!(on("NWSL Soccer : Thorns vs. Courage", "")[0].0, "nwsl");
+
+        // Motorsport additions.
+        let sess = |title: &str| {
+            let cand = Candidate {
+                title,
+                flags: LIVE,
+                ..Default::default()
+            };
+            score_programme(c, &cand, true)
+                .into_iter()
+                .map(|m| (m.league, m.session))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            sess("European Le Mans Series : 4 Hours of Imola"),
+            [("elms".into(), Some("race"))]
+        );
+        assert_eq!(
+            sess("Porsche Supercup : Monaco Grand Prix - Race"),
+            [("porsche_supercup".into(), Some("race"))]
+        );
+        assert!(sess("Porsche Carrera Cup Highlights").is_empty());
     }
 
     /// Listing shapes seen in real guides (invented titles and channels): live markers, filler

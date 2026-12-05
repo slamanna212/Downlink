@@ -378,6 +378,23 @@ fn responses_are_classified() {
     assert_eq!(e.code, ErrorCode::Server);
 }
 
+/// `RSS` with its in-window items re-dated relative to the wall clock: the engine keeps items by
+/// real time, so fixed dates age out of the 48 h window.
+fn fresh_rss() -> String {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs() as i64;
+    let at = |h: i64| {
+        chrono::DateTime::from_timestamp(now - h * 3600, 0)
+            .unwrap()
+            .to_rfc2822()
+    };
+    RSS.replace("Sat, 28 Nov 2026 10:00:00 GMT", &at(1))
+        .replace("Sat, 28 Nov 2026 09:30:00 +0100", &at(2))
+        .replace("Fri, 27 Nov 2026 23:00:00 EST", &at(3))
+}
+
 fn engine(store: Store) -> FeedEngine {
     FeedEngine::new(store, Arc::new(MemorySecretStore::new())).unwrap()
 }
@@ -397,7 +414,7 @@ async fn refresh_uses_conditional_get_and_honours_304() {
         .respond_with(
             ResponseTemplate::new(200)
                 .insert_header("etag", "\"v1\"")
-                .set_body_string(RSS),
+                .set_body_string(fresh_rss()),
         )
         .with_priority(2)
         .mount(&server)

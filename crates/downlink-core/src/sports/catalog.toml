@@ -10,6 +10,11 @@
 #   exclude   phrases that veto a match for this league (talk shows, more specific series)
 #   games     team only: generic game titles that are a game even when no team is in the title
 #             ("NFL Football"); otherwise a team-league listing must name a team itself
+#   weak_short team only: every team's `short` is weak (needs league context) and never makes
+#             another league's alias shared, and teams are never read from the description; for
+#             leagues whose short names are places (college)
+#   others    team only: names outside the roster that contain a team's alias ("Alabama A&M"):
+#             the alias inside one does not name that team
 #
 # Team fields:
 #   key, name (full, strong), short (nickname), abbr, city (always weak)
@@ -45,7 +50,8 @@ race = [
   "Race", "Grand Prix", "GP", "Sprint", "Sprint Race", "Feature", "Feature Race", "Main Race",
   "Main Event", "A-Main", "Heat", "Heat Race", "Heats", "Superpole Race", "Duel", "Duels", "Final",
   "Finals", "Eliminations", "Dash", "24 Hours", "12 Hours", "8 Hours", "6 Hours", "Hours of",
-  "24 Hour", "12 Hour", "1000", "600", "500", "400", "300", "250", "200", "150", "Daytona 500",
+  "24 Hour", "12 Hour", "4 Hours", "4 Hour", "1000", "600", "500", "400", "300", "250", "200",
+  "150", "Daytona 500",
   "Coca-Cola 600", "E-Prix", "Stage", "Power Stage", "Rally", "Moto 1", "Moto 2", "Nationals",
 ]
 # Event names holding a session term that say nothing about the session ("Adelaide Grand Final").
@@ -1607,6 +1613,2049 @@ exclude = [
   aliases = ["Tottenham"]
   weak = ["Lilywhites"]
 
+[[league]]
+key = "laliga"
+name = "LaLiga"
+kind = "team"
+sport = "soccer"
+tokens = [
+  "LaLiga", "La Liga", "LaLiga EA Sports", "LaLiga Santander", "Spanish La Liga",
+  "Spanish Primera Division", "Spanish Primera División", "Primera Division de Espana",
+]
+context = ["Primera Division", "Primera División", "Spanish League"]
+games = [
+  "LaLiga Football", "LaLiga Soccer", "La Liga Football", "La Liga Soccer",
+  "Spanish Primera Division Soccer",
+]
+exclude = [
+  "LaLiga Hypermotion", "La Liga Hypermotion", "LaLiga 2", "La Liga 2", "LaLiga Smartbank",
+  "Segunda Division", "Segunda División", "Primera RFEF", "Primera Federacion", "Liga F", "Liga MX",
+  "Liga Portugal", "Liga Profesional", "Primera Division Femenina", "Women", "Femenina",
+  "LaLiga Show", "LaLiga Rookies", "LaLiga Free Tour", "LaLiga Goals Galore", "LaLiga Highlights",
+  "LaLiga Weekly", "Copa del Rey", "Supercopa",
+]
+
+  [[league.team]]
+  key = "ala"
+  name = "Deportivo Alavés"
+  short = "Alavés"
+  abbr = "ALA"
+  city = "Vitoria-Gasteiz"
+  aliases = ["Deportivo Alaves", "Alaves"]
+  weak = ["Mendizorroza", "Mendizorrotza", "Babazorroza"]
+
+  [[league.team]]
+  key = "ath"
+  name = "Athletic Club"
+  short = "Athletic Club"
+  abbr = "ATH"
+  city = "Bilbao"
+  aliases = ["Athletic Bilbao", "Athletic Club Bilbao"]
+  weak = ["San Mames", "San Mames Stadium", "Los Leones"]
+
+  [[league.team]]
+  key = "atm"
+  name = "Atlético de Madrid"
+  short = "Atlético Madrid"
+  abbr = "ATM"
+  city = "Madrid"
+  aliases = ["Atletico de Madrid", "Atletico Madrid", "Atleti"]
+  weak = ["Riyadh Air Metropolitano", "Metropolitano", "Wanda Metropolitano", "Los Colchoneros"]
+
+  [[league.team]]
+  key = "bar"
+  name = "FC Barcelona"
+  short = "Barcelona"
+  abbr = "BAR"
+  city = "Barcelona"
+  aliases = ["FC Barcelona", "Barca", "Barça"]
+  weak = ["Camp Nou", "Spotify Camp Nou", "Blaugrana", "Estadi Olimpic Lluis Companys"]
+
+  [[league.team]]
+  key = "cel"
+  name = "RC Celta de Vigo"
+  short = "Celta Vigo"
+  abbr = "CEL"
+  city = "Vigo"
+  aliases = ["Celta de Vigo", "RC Celta", "Celta"]
+  weak = ["Balaidos", "Abanca Balaidos"]
+
+  [[league.team]]
+  key = "dep"
+  name = "Deportivo de La Coruña"
+  short = "Deportivo La Coruña"
+  abbr = "DEP"
+  city = "La Coruña"
+  aliases = [
+    "Deportivo La Coruna", "Deportivo de La Coruna", "RC Deportivo", "Deportivo A Coruña", "Depor",
+  ]
+  weak = ["Deportivo", "Riazor", "Abanca Riazor", "Abanca-Riazor", "La Coruna", "A Coruna"]
+
+  [[league.team]]
+  key = "elc"
+  name = "Elche CF"
+  short = "Elche"
+  abbr = "ELC"
+  city = "Elche"
+  aliases = ["Elche C.F."]
+  weak = ["Martinez Valero", "Estadio Manuel Martinez Valero"]
+
+  [[league.team]]
+  key = "esp"
+  name = "RCD Espanyol"
+  short = "Espanyol"
+  abbr = "ESP"
+  city = "Barcelona"
+  aliases = ["RCD Espanyol de Barcelona", "Espanyol Barcelona"]
+  weak = ["RCDE Stadium", "Cornella-El Prat", "Stage Front Stadium"]
+
+  [[league.team]]
+  key = "get"
+  name = "Getafe CF"
+  short = "Getafe"
+  abbr = "GET"
+  city = "Getafe"
+  aliases = ["Getafe C.F."]
+  weak = ["Coliseum", "Coliseum Alfonso Perez", "Coliseum Stadium"]
+
+  [[league.team]]
+  key = "lev"
+  name = "Levante UD"
+  short = "Levante"
+  abbr = "LEV"
+  city = "Valencia"
+  aliases = ["Levante U.D."]
+  weak = ["Ciutat de Valencia", "Estadi Ciutat de Valencia"]
+
+  [[league.team]]
+  key = "mal"
+  name = "Málaga CF"
+  short = "Málaga"
+  abbr = "MAL"
+  city = "Málaga"
+  aliases = ["Malaga CF", "Malaga"]
+  weak = ["La Rosaleda", "Estadio La Rosaleda"]
+
+  [[league.team]]
+  key = "osa"
+  name = "CA Osasuna"
+  short = "Osasuna"
+  abbr = "OSA"
+  city = "Pamplona"
+  aliases = ["Club Atletico Osasuna"]
+  weak = ["El Sadar", "Estadio El Sadar"]
+
+  [[league.team]]
+  key = "rac"
+  name = "Real Racing Club"
+  short = "Racing Santander"
+  abbr = "RAC"
+  city = "Santander"
+  aliases = ["Racing de Santander", "Real Racing Club de Santander", "Racing Club Santander"]
+  weak = ["El Sardinero", "Campos de Sport de El Sardinero", "Campos de Sport"]
+
+  [[league.team]]
+  key = "ray"
+  name = "Rayo Vallecano"
+  short = "Rayo Vallecano"
+  abbr = "RAY"
+  city = "Madrid"
+  aliases = ["Rayo Vallecano de Madrid"]
+  weak = ["Vallecas", "Estadio de Vallecas", "Campo de Futbol de Vallecas", "Butarque"]
+
+  [[league.team]]
+  key = "bet"
+  name = "Real Betis Balompié"
+  short = "Real Betis"
+  abbr = "BET"
+  city = "Seville"
+  aliases = ["Real Betis Balompie", "Betis"]
+  weak = ["La Cartuja", "Estadio La Cartuja", "Benito Villamarin", "Estadio Benito Villamarin"]
+
+  [[league.team]]
+  key = "rma"
+  name = "Real Madrid CF"
+  short = "Real Madrid"
+  abbr = "RMA"
+  city = "Madrid"
+  aliases = ["Real Madrid C.F."]
+  weak = ["Los Blancos", "Santiago Bernabeu", "Santiago Bernabeu Stadium", "Bernabeu"]
+
+  [[league.team]]
+  key = "rso"
+  name = "Real Sociedad"
+  short = "Real Sociedad"
+  abbr = "RSO"
+  city = "San Sebastián"
+  aliases = ["Real Sociedad de Futbol", "La Real"]
+  weak = ["Reale Arena", "Anoeta", "Estadio Anoeta"]
+
+  [[league.team]]
+  key = "sev"
+  name = "Sevilla FC"
+  short = "Sevilla"
+  abbr = "SEV"
+  city = "Seville"
+  aliases = ["Sevilla F.C."]
+  weak = [
+    "Ramon Sanchez-Pizjuan", "Ramon Sanchez Pizjuan", "Estadio Ramon Sanchez-Pizjuan",
+    "Estadio Olimpico",
+  ]
+
+  [[league.team]]
+  key = "val"
+  name = "Valencia CF"
+  short = "Valencia"
+  abbr = "VAL"
+  city = "Valencia"
+  aliases = ["Valencia C.F."]
+  weak = ["Mestalla", "Estadio de Mestalla"]
+
+  [[league.team]]
+  key = "vil"
+  name = "Villarreal CF"
+  short = "Villarreal"
+  abbr = "VIL"
+  city = "Villarreal"
+  aliases = ["Villarreal C.F.", "Yellow Submarine"]
+  weak = ["Ceramic Stadium", "Estadio de la Ceramica", "La Ceramica", "Ceramica"]
+
+[[league]]
+key = "bundesliga"
+name = "Bundesliga"
+kind = "team"
+sport = "soccer"
+tokens = ["Bundesliga", "German Bundesliga"]
+games = ["Bundesliga Soccer", "Bundesliga Football"]
+exclude = [
+  "2. Bundesliga", "Bundesliga 2", "2 Bundesliga", "Frauen-Bundesliga", "Women's Bundesliga",
+  "Austrian Bundesliga", "Admiral Bundesliga", "Bundesliga Weekly", "Bundesliga Goals", "3. Liga",
+  "Basketball Bundesliga", "Handball-Bundesliga",
+]
+
+  [[league.team]]
+  key = "fca"
+  name = "FC Augsburg"
+  short = "Augsburg"
+  abbr = "FCA"
+  city = "Augsburg"
+  weak = ["WWK Arena"]
+
+  [[league.team]]
+  key = "fcu"
+  name = "1. FC Union Berlin"
+  short = "Union Berlin"
+  abbr = "FCU"
+  city = "Berlin"
+  aliases = ["FC Union Berlin"]
+  weak = ["Alte Forsterei", "Stadion An der Alten Forsterei"]
+
+  [[league.team]]
+  key = "svw"
+  name = "SV Werder Bremen"
+  short = "Werder Bremen"
+  abbr = "SVW"
+  city = "Bremen"
+  aliases = ["Werder"]
+  weak = ["Weserstadion"]
+
+  [[league.team]]
+  key = "bvb"
+  name = "Borussia Dortmund"
+  short = "Dortmund"
+  abbr = "BVB"
+  city = "Dortmund"
+  aliases = ["BVB"]
+  weak = ["Signal Iduna Park", "Westfalenstadion"]
+
+  [[league.team]]
+  key = "sve"
+  name = "SV Elversberg"
+  short = "Elversberg"
+  abbr = "SVE"
+  city = "Elversberg"
+  weak = ["Waldstadion an der Kaiserlinde", "Spiesen-Elversberg"]
+
+  [[league.team]]
+  key = "sge"
+  name = "Eintracht Frankfurt"
+  short = "Eintracht Frankfurt"
+  abbr = "SGE"
+  city = "Frankfurt"
+  aliases = ["Eintracht"]
+  weak = ["Deutsche Bank Park", "Waldstadion"]
+
+  [[league.team]]
+  key = "scf"
+  name = "SC Freiburg"
+  short = "Freiburg"
+  abbr = "SCF"
+  city = "Freiburg"
+  weak = ["Europa-Park Stadion", "Europa Park Stadion"]
+
+  [[league.team]]
+  key = "hsv"
+  name = "Hamburger SV"
+  short = "Hamburg"
+  abbr = "HSV"
+  city = "Hamburg"
+  aliases = ["HSV"]
+  weak = ["Volksparkstadion"]
+
+  [[league.team]]
+  key = "tsg"
+  name = "TSG Hoffenheim"
+  short = "Hoffenheim"
+  abbr = "TSG"
+  city = "Sinsheim"
+  aliases = ["TSG 1899 Hoffenheim"]
+  weak = ["PreZero Arena", "Sinsheim"]
+
+  [[league.team]]
+  key = "fck"
+  name = "1. FC Koln"
+  short = "Koln"
+  abbr = "KOE"
+  city = "Cologne"
+  aliases = ["FC Koln", "Cologne", "1 FC Cologne"]
+  weak = ["RheinEnergieStadion", "Rhein Energie Stadion"]
+
+  [[league.team]]
+  key = "rbl"
+  name = "RB Leipzig"
+  short = "RB Leipzig"
+  abbr = "RBL"
+  city = "Leipzig"
+  aliases = ["Leipzig"]
+
+  [[league.team]]
+  key = "b04"
+  name = "Bayer 04 Leverkusen"
+  short = "Leverkusen"
+  abbr = "B04"
+  city = "Leverkusen"
+  aliases = ["Bayer Leverkusen", "Bayer 04"]
+  weak = ["BayArena"]
+
+  [[league.team]]
+  key = "m05"
+  name = "1. FSV Mainz 05"
+  short = "Mainz"
+  abbr = "M05"
+  city = "Mainz"
+  aliases = ["Mainz 05", "FSV Mainz 05"]
+  weak = ["MEWA Arena", "Opel Arena"]
+
+  [[league.team]]
+  key = "bmg"
+  name = "Borussia Monchengladbach"
+  short = "Gladbach"
+  abbr = "BMG"
+  city = "Monchengladbach"
+  aliases = ["Monchengladbach"]
+  weak = ["Borussia-Park", "Borussia Park"]
+
+  [[league.team]]
+  key = "fcb"
+  name = "FC Bayern Munchen"
+  short = "Bayern Munich"
+  abbr = "FCB"
+  city = "Munich"
+  aliases = ["Bayern", "FC Bayern", "Bayern Munchen", "FC Bayern Munich"]
+  weak = ["Allianz Arena"]
+
+  [[league.team]]
+  key = "scp"
+  name = "SC Paderborn 07"
+  short = "Paderborn"
+  abbr = "SCP"
+  city = "Paderborn"
+  aliases = ["SC Paderborn"]
+  weak = ["Home Deluxe Arena", "Benteler Arena"]
+
+  [[league.team]]
+  key = "s04"
+  name = "FC Schalke 04"
+  short = "Schalke"
+  abbr = "S04"
+  city = "Gelsenkirchen"
+  aliases = ["Schalke 04", "FC Schalke"]
+  weak = ["Veltins-Arena", "Veltins Arena"]
+
+  [[league.team]]
+  key = "vfb"
+  name = "VfB Stuttgart"
+  short = "Stuttgart"
+  abbr = "VFB"
+  city = "Stuttgart"
+  aliases = ["VfB"]
+  weak = ["MHPArena", "MHP Arena", "Mercedes-Benz Arena"]
+
+[[league]]
+key = "seriea"
+name = "Serie A"
+kind = "team"
+sport = "soccer"
+tokens = [
+  "Serie A", "Italian Serie A", "Serie A TIM", "Serie A Enilive", "Italian Serie A Football",
+]
+games = ["Serie A Football", "Serie A Soccer"]
+exclude = [
+  "Serie B", "Serie C", "Serie D", "Serie A Femminile", "Serie A Women", "Women", "Femminile",
+  "Brazilian Serie A", "Brazilian Série A", "Brasileirao", "Brasileirão", "Campeonato Brasileiro",
+  "Brazilian", "Brazil", "Inside Serie A", "Serie A Weekly", "Serie A Highlights", "Coppa Italia",
+  "Supercoppa", "Serie A Rewind",
+]
+
+  [[league.team]]
+  key = "ata"
+  name = "Atalanta BC"
+  short = "Atalanta"
+  abbr = "ATA"
+  city = "Bergamo"
+  aliases = ["Atalanta Bergamo"]
+  weak = ["New Balance Arena", "Stadio di Bergamo", "Gewiss Stadium", "Azzurri d'Italia"]
+
+  [[league.team]]
+  key = "bol"
+  name = "Bologna FC 1909"
+  short = "Bologna"
+  abbr = "BOL"
+  city = "Bologna"
+  aliases = ["Bologna FC"]
+  weak = ["Renato Dall'Ara", "Stadio Renato Dall'Ara", "Dall'Ara"]
+
+  [[league.team]]
+  key = "cag"
+  name = "Cagliari Calcio"
+  short = "Cagliari"
+  abbr = "CAG"
+  city = "Cagliari"
+  aliases = ["Cagliari Calcio"]
+  weak = ["Unipol Domus", "Sardegna Arena"]
+
+  [[league.team]]
+  key = "com"
+  name = "Como 1907"
+  short = "Como"
+  abbr = "COM"
+  city = "Como"
+  aliases = ["Como 1907", "Calcio Como"]
+  weak = ["Giuseppe Sinigaglia", "Stadio Giuseppe Sinigaglia", "Sinigaglia"]
+
+  [[league.team]]
+  key = "fio"
+  name = "ACF Fiorentina"
+  short = "Fiorentina"
+  abbr = "FIO"
+  city = "Florence"
+  aliases = ["ACF Fiorentina"]
+  weak = ["Artemio Franchi", "Stadio Artemio Franchi", "La Viola"]
+
+  [[league.team]]
+  key = "fro"
+  name = "Frosinone Calcio"
+  short = "Frosinone"
+  abbr = "FRO"
+  city = "Frosinone"
+  aliases = ["Frosinone Calcio"]
+  weak = ["Benito Stirpe", "Stadio Benito Stirpe", "Stirpe"]
+
+  [[league.team]]
+  key = "gen"
+  name = "Genoa CFC"
+  short = "Genoa"
+  abbr = "GEN"
+  city = "Genoa"
+  aliases = ["Genoa CFC", "Genoa C.F.C."]
+  weak = ["Luigi Ferraris", "Stadio Luigi Ferraris", "Marassi"]
+
+  [[league.team]]
+  key = "int"
+  name = "FC Internazionale Milano"
+  short = "Inter Milan"
+  abbr = "INT"
+  city = "Milan"
+  aliases = ["Internazionale", "FC Internazionale", "Internazionale Milano", "Inter Milano"]
+  weak = ["Inter", "Nerazzurri"]
+
+  [[league.team]]
+  key = "juv"
+  name = "Juventus FC"
+  short = "Juventus"
+  abbr = "JUV"
+  city = "Turin"
+  aliases = ["Juventus FC", "Juve"]
+  weak = ["Allianz Stadium", "Juventus Stadium", "Bianconeri"]
+
+  [[league.team]]
+  key = "laz"
+  name = "SS Lazio"
+  short = "Lazio"
+  abbr = "LAZ"
+  city = "Rome"
+  aliases = ["S.S. Lazio", "SS Lazio"]
+  weak = ["Biancocelesti"]
+
+  [[league.team]]
+  key = "lec"
+  name = "US Lecce"
+  short = "Lecce"
+  abbr = "LEC"
+  city = "Lecce"
+  aliases = ["U.S. Lecce"]
+  weak = ["Via del Mare", "Stadio Via del Mare", "Ettore Giardiniero"]
+
+  [[league.team]]
+  key = "mil"
+  name = "AC Milan"
+  short = "AC Milan"
+  abbr = "MIL"
+  city = "Milan"
+  aliases = ["A.C. Milan", "Milan AC"]
+  weak = ["Milan", "Rossoneri"]
+
+  [[league.team]]
+  key = "mon"
+  name = "AC Monza"
+  short = "Monza"
+  abbr = "MON"
+  city = "Monza"
+  aliases = ["AC Monza", "A.C. Monza"]
+  weak = ["Stadio Brianteo", "Brianteo", "U-Power Stadium"]
+
+  [[league.team]]
+  key = "nap"
+  name = "SSC Napoli"
+  short = "Napoli"
+  abbr = "NAP"
+  city = "Naples"
+  aliases = ["SSC Napoli", "S.S.C. Napoli"]
+  weak = [
+    "Diego Armando Maradona", "Stadio Diego Armando Maradona", "Maradona Stadium",
+    "Stadio Maradona",
+  ]
+
+  [[league.team]]
+  key = "par"
+  name = "Parma Calcio 1913"
+  short = "Parma"
+  abbr = "PAR"
+  city = "Parma"
+  aliases = ["Parma Calcio", "Parma Calcio 1913"]
+  weak = ["Ennio Tardini", "Stadio Ennio Tardini", "Tardini"]
+
+  [[league.team]]
+  key = "rom"
+  name = "AS Roma"
+  short = "Roma"
+  abbr = "ROM"
+  city = "Rome"
+  aliases = ["AS Roma", "A.S. Roma"]
+  weak = ["Giallorossi"]
+
+  [[league.team]]
+  key = "sas"
+  name = "US Sassuolo Calcio"
+  short = "Sassuolo"
+  abbr = "SAS"
+  city = "Reggio Emilia"
+  aliases = ["US Sassuolo", "Sassuolo Calcio"]
+  weak = ["Mapei Stadium", "Citta del Tricolore", "Mapei Stadium Citta del Tricolore"]
+
+  [[league.team]]
+  key = "tor"
+  name = "Torino FC"
+  short = "Torino"
+  abbr = "TOR"
+  city = "Turin"
+  aliases = ["Torino FC", "Torino F.C."]
+  weak = ["Olimpico Grande Torino", "Stadio Olimpico Grande Torino", "Il Toro"]
+
+  [[league.team]]
+  key = "udi"
+  name = "Udinese Calcio"
+  short = "Udinese"
+  abbr = "UDI"
+  city = "Udine"
+  aliases = ["Udinese Calcio"]
+  weak = ["Bluenergy Stadium", "Dacia Arena", "Stadio Friuli"]
+
+  [[league.team]]
+  key = "ven"
+  name = "Venezia FC"
+  short = "Venezia"
+  abbr = "VEN"
+  city = "Venice"
+  aliases = ["Venezia FC", "Venice FC"]
+  weak = ["Pier Luigi Penzo", "Stadio Pier Luigi Penzo", "Penzo"]
+
+[[league]]
+key = "ligue1"
+name = "Ligue 1"
+kind = "team"
+sport = "soccer"
+tokens = ["Ligue 1", "Ligue 1 McDonald's", "French Ligue 1", "Ligue 1 Uber Eats"]
+games = ["Ligue 1 Football", "Ligue 1 Soccer"]
+exclude = ["Ligue 2", "Première Ligue", "Premiere Ligue"]
+
+  [[league.team]]
+  key = "ang"
+  name = "Angers SCO"
+  short = "Angers"
+  abbr = "ANG"
+  city = "Angers"
+  weak = ["Stade Raymond Kopa"]
+
+  [[league.team]]
+  key = "aux"
+  name = "AJ Auxerre"
+  short = "Auxerre"
+  abbr = "AUX"
+  city = "Auxerre"
+  weak = ["Stade Abbe Deschamps"]
+
+  [[league.team]]
+  key = "sb29"
+  name = "Stade Brestois 29"
+  short = "Brest"
+  abbr = "BRE"
+  city = "Brest"
+  aliases = ["Stade Brestois"]
+  weak = ["Stade Francis-Le Ble", "Francis Le Ble"]
+
+  [[league.team]]
+  key = "hac"
+  name = "Le Havre AC"
+  short = "Le Havre"
+  abbr = "HAC"
+  city = "Le Havre"
+  weak = ["Stade Oceane"]
+
+  [[league.team]]
+  key = "mans"
+  name = "Le Mans FC"
+  short = "Le Mans FC"
+  abbr = "LMA"
+  city = "Le Mans"
+  weak = ["Le Mans", "Stade Marie-Marvingt", "MMArena"]
+
+  [[league.team]]
+  key = "rcl"
+  name = "RC Lens"
+  short = "Lens"
+  abbr = "RCL"
+  city = "Lens"
+  weak = ["Stade Bollaert-Delelis", "Bollaert"]
+
+  [[league.team]]
+  key = "losc"
+  name = "LOSC Lille"
+  short = "Lille"
+  abbr = "LIL"
+  city = "Lille"
+  aliases = ["LOSC", "Lille OSC"]
+  weak = ["Stade Pierre-Mauroy", "Decathlon Arena"]
+
+  [[league.team]]
+  key = "fcl"
+  name = "FC Lorient"
+  short = "Lorient"
+  abbr = "LOR"
+  city = "Lorient"
+  weak = ["Stade du Moustoir", "Moustoir"]
+
+  [[league.team]]
+  key = "ol"
+  name = "Olympique Lyonnais"
+  short = "Lyon"
+  abbr = "OL"
+  city = "Lyon"
+  aliases = ["OL"]
+  weak = ["Groupama Stadium", "Decines"]
+
+  [[league.team]]
+  key = "om"
+  name = "Olympique de Marseille"
+  short = "Marseille"
+  abbr = "OM"
+  city = "Marseille"
+  aliases = ["OM"]
+  weak = ["Stade Velodrome", "Velodrome"]
+
+  [[league.team]]
+  key = "asm"
+  name = "AS Monaco"
+  short = "AS Monaco"
+  abbr = "ASM"
+  city = "Monaco"
+  aliases = ["AS Monaco FC"]
+  weak = ["Monaco", "Stade Louis II", "Stade Louis 2"]
+
+  [[league.team]]
+  key = "ogcn"
+  name = "OGC Nice"
+  short = "OGC Nice"
+  abbr = "NIC"
+  city = "Nice"
+  weak = ["Nice", "Allianz Riviera"]
+
+  [[league.team]]
+  key = "pfc"
+  name = "Paris FC"
+  short = "Paris FC"
+  abbr = "PFC"
+  city = "Paris"
+  weak = ["Stade Jean-Bouin", "Jean Bouin"]
+
+  [[league.team]]
+  key = "psg"
+  name = "Paris Saint-Germain"
+  short = "Paris Saint-Germain"
+  abbr = "PSG"
+  city = "Paris"
+  aliases = ["PSG", "Paris SG"]
+  weak = ["Parc des Princes"]
+
+  [[league.team]]
+  key = "srfc"
+  name = "Stade Rennais FC"
+  short = "Rennes"
+  abbr = "REN"
+  city = "Rennes"
+  aliases = ["Stade Rennais"]
+  weak = ["Roazhon Park"]
+
+  [[league.team]]
+  key = "rcsa"
+  name = "RC Strasbourg Alsace"
+  short = "Strasbourg"
+  abbr = "STR"
+  city = "Strasbourg"
+  aliases = ["RC Strasbourg"]
+  weak = ["Stade de la Meinau", "La Meinau"]
+
+  [[league.team]]
+  key = "tfc"
+  name = "Toulouse FC"
+  short = "Toulouse"
+  abbr = "TFC"
+  city = "Toulouse"
+  weak = ["Stadium de Toulouse", "Stadium Municipal"]
+
+  [[league.team]]
+  key = "estac"
+  name = "ES Troyes AC"
+  short = "Troyes"
+  abbr = "TRO"
+  city = "Troyes"
+  aliases = ["ESTAC", "ES Troyes"]
+  weak = ["Stade de l'Aube"]
+
+[[league]]
+key = "wnba"
+name = "WNBA"
+kind = "team"
+sport = "basketball"
+tokens = [
+  "WNBA", "WNBA Basketball", "Women's National Basketball Association", "WNBA Finals",
+  "WNBA All-Star Game",
+]
+context = ["Commissioner's Cup"]
+games = ["WNBA Basketball", "WNBA Finals", "WNBA All-Star Game"]
+exclude = [
+  "WNBA Countdown", "WNBA Today", "WNBA Draft", "WNBA Tonight", "WNBA Gametime", "WNBA Rooks",
+  "NCAA", "College Basketball", "Unrivaled", "Pardon the Interruption", "Around the Horn",
+  "G League",
+]
+
+  [[league.team]]
+  key = "atl"
+  name = "Atlanta Dream"
+  short = "Atlanta Dream"
+  abbr = "ATL"
+  city = "Atlanta"
+  weak = ["Dream"]
+
+  [[league.team]]
+  key = "chi"
+  name = "Chicago Sky"
+  short = "Chicago Sky"
+  abbr = "CHI"
+  city = "Chicago"
+  weak = ["Sky"]
+
+  [[league.team]]
+  key = "con"
+  name = "Connecticut Sun"
+  short = "Connecticut Sun"
+  abbr = "CON"
+  city = "Connecticut"
+  weak = ["Sun", "Houston Comets"]
+
+  [[league.team]]
+  key = "dal"
+  name = "Dallas Wings"
+  short = "Dallas Wings"
+  abbr = "DAL"
+  city = "Dallas"
+
+  [[league.team]]
+  key = "gsv"
+  name = "Golden State Valkyries"
+  short = "Golden State Valkyries"
+  abbr = "GSV"
+  city = "San Francisco"
+  weak = ["Valkyries"]
+
+  [[league.team]]
+  key = "ind"
+  name = "Indiana Fever"
+  short = "Indiana Fever"
+  abbr = "IND"
+  city = "Indianapolis"
+  weak = ["Fever"]
+
+  [[league.team]]
+  key = "lv"
+  name = "Las Vegas Aces"
+  short = "Las Vegas Aces"
+  abbr = "LVA"
+  city = "Las Vegas"
+  weak = ["Aces"]
+
+  [[league.team]]
+  key = "la"
+  name = "Los Angeles Sparks"
+  short = "Los Angeles Sparks"
+  abbr = "LAS"
+  city = "Los Angeles"
+  weak = ["Sparks"]
+
+  [[league.team]]
+  key = "min"
+  name = "Minnesota Lynx"
+  short = "Minnesota Lynx"
+  abbr = "MIN"
+  city = "Minneapolis"
+  weak = ["Lynx"]
+
+  [[league.team]]
+  key = "ny"
+  name = "New York Liberty"
+  short = "New York Liberty"
+  abbr = "NYL"
+  city = "New York"
+  weak = ["Liberty"]
+
+  [[league.team]]
+  key = "phx"
+  name = "Phoenix Mercury"
+  short = "Phoenix Mercury"
+  abbr = "PHX"
+  city = "Phoenix"
+  weak = ["Mercury"]
+
+  [[league.team]]
+  key = "por"
+  name = "Portland Fire"
+  short = "Portland Fire"
+  abbr = "POR"
+  city = "Portland"
+
+  [[league.team]]
+  key = "sea"
+  name = "Seattle Storm"
+  short = "Seattle Storm"
+  abbr = "SEA"
+  city = "Seattle"
+  weak = ["Storm"]
+
+  [[league.team]]
+  key = "tor"
+  name = "Toronto Tempo"
+  short = "Toronto Tempo"
+  abbr = "TOR"
+  city = "Toronto"
+  weak = ["Tempo"]
+
+  [[league.team]]
+  key = "was"
+  name = "Washington Mystics"
+  short = "Washington Mystics"
+  abbr = "WAS"
+  city = "Washington"
+  weak = ["Mystics"]
+
+[[league]]
+key = "nwsl"
+name = "NWSL"
+kind = "team"
+sport = "soccer"
+tokens = [
+  "NWSL", "National Women's Soccer League", "NWSL Soccer", "NWSL Championship",
+  "NWSL Challenge Cup",
+]
+games = ["NWSL Soccer", "NWSL Championship"]
+exclude = [
+  "USL Super League", "WPSL", "NWSL Draft", "NWSL Weekly", "NWSL Today", "NWSL Live Pregame",
+  "NWSL Highlights", "NWSL Show", "NWSL Next Pro",
+]
+
+  [[league.team]]
+  key = "acfc"
+  name = "Angel City FC"
+  short = "Angel City"
+  abbr = "ANG"
+  city = "Los Angeles"
+
+  [[league.team]]
+  key = "bay"
+  name = "Bay FC"
+  short = "Bay FC"
+  abbr = "BAY"
+  city = "San Jose"
+
+  [[league.team]]
+  key = "bos"
+  name = "Boston Legacy FC"
+  short = "Boston Legacy"
+  abbr = "BOS"
+  city = "Boston"
+  weak = ["Legacy"]
+
+  [[league.team]]
+  key = "chi"
+  name = "Chicago Stars FC"
+  short = "Chicago Stars"
+  abbr = "CHI"
+  city = "Chicago"
+  aliases = ["Chicago Red Stars"]
+
+  [[league.team]]
+  key = "den"
+  name = "Denver Summit FC"
+  short = "Denver Summit"
+  abbr = "DEN"
+  city = "Denver"
+  weak = ["Summit"]
+
+  [[league.team]]
+  key = "hou"
+  name = "Houston Dash"
+  short = "Houston Dash"
+  abbr = "HOU"
+  city = "Houston"
+
+  [[league.team]]
+  key = "kc"
+  name = "Kansas City Current"
+  short = "Kansas City Current"
+  abbr = "KC"
+  city = "Kansas City"
+  weak = ["Current"]
+
+  [[league.team]]
+  key = "nc"
+  name = "North Carolina Courage"
+  short = "North Carolina Courage"
+  abbr = "NC"
+  city = "Cary"
+  weak = ["Courage", "NC Courage"]
+
+  [[league.team]]
+  key = "gotham"
+  name = "NJ/NY Gotham FC"
+  short = "Gotham FC"
+  abbr = "NJY"
+  city = "New York"
+  aliases = ["NJNY Gotham FC", "NJ NY Gotham FC"]
+  weak = ["Gotham"]
+
+  [[league.team]]
+  key = "orl"
+  name = "Orlando Pride"
+  short = "Orlando Pride"
+  abbr = "ORL"
+  city = "Orlando"
+  weak = ["Pride"]
+
+  [[league.team]]
+  key = "por"
+  name = "Portland Thorns FC"
+  short = "Portland Thorns"
+  abbr = "POR"
+  city = "Portland"
+  weak = ["Thorns"]
+
+  [[league.team]]
+  key = "lou"
+  name = "Racing Louisville FC"
+  short = "Racing Louisville"
+  abbr = "LOU"
+  city = "Louisville"
+
+  [[league.team]]
+  key = "sd"
+  name = "San Diego Wave FC"
+  short = "San Diego Wave"
+  abbr = "SD"
+  city = "San Diego"
+  weak = ["Wave"]
+
+  [[league.team]]
+  key = "sea"
+  name = "Seattle Reign FC"
+  short = "Seattle Reign"
+  abbr = "SEA"
+  city = "Seattle"
+  aliases = ["OL Reign"]
+  weak = ["Reign"]
+
+  [[league.team]]
+  key = "uta"
+  name = "Utah Royals FC"
+  short = "Utah Royals"
+  abbr = "UTA"
+  city = "Salt Lake City"
+
+  [[league.team]]
+  key = "was"
+  name = "Washington Spirit"
+  short = "Washington Spirit"
+  abbr = "WAS"
+  city = "Washington"
+  weak = ["Spirit"]
+
+# College football: FBS. School names are states and cities shared with pro teams and with other
+# college sports, so `short` only counts once the league is named (`weak_short`).
+[[league]]
+key = "cfb"
+name = "College Football"
+kind = "team"
+sport = "football"
+weak_short = true
+# FCS and lower-division schools whose names contain an FBS school's name.
+others = [
+  "Alabama A&M", "Alabama State", "Florida A&M", "Mississippi Valley State", "Texas Southern",
+  "East Texas A&M", "Texas A&M-Commerce", "Texas A&M-Kingsville", "Arkansas-Pine Bluff",
+  "Central Arkansas", "Tennessee State", "Tennessee Tech", "East Tennessee State", "UT Martin",
+  "North Carolina A&T", "North Carolina Central", "South Carolina State", "Virginia State",
+  "Virginia Union", "Delaware State", "Eastern Kentucky", "Kentucky State", "Indiana State",
+  "Illinois State", "Southern Illinois", "Eastern Illinois", "Western Illinois", "Northern Iowa",
+  "Southern Utah", "Utah Tech", "Northern Arizona", "Northern Colorado", "Western Colorado",
+  "Eastern Washington", "Central Washington", "Idaho State", "Northwestern State",
+  "Southeastern Louisiana", "Louisiana Christian", "Southeast Missouri State", "Houston Christian",
+  "Minnesota State", "Minnesota Duluth", "Nebraska-Kearney", "Western Carolina",
+  "Ohio Dominican", "Mississippi College", "Penn", "North Dakota",
+]
+tokens = [
+  "College Football", "NCAA Football", "NCAAF", "CFB", "FBS", "College Football Playoff", "CFP",
+  "CFP National Championship", "College Football Playoff National Championship",
+  "Army-Navy Game", "Rose Bowl Game", "Sugar Bowl", "Orange Bowl", "Cotton Bowl Classic",
+  "Peach Bowl", "Fiesta Bowl", "Citrus Bowl", "ReliaQuest Bowl", "Alamo Bowl", "Gator Bowl",
+  "Holiday Bowl", "Las Vegas Bowl", "Sun Bowl", "Liberty Bowl", "Music City Bowl",
+  "Duke's Mayo Bowl", "Pinstripe Bowl", "Pop-Tarts Bowl", "Texas Bowl", "Armed Forces Bowl",
+  "Military Bowl", "Independence Bowl", "Birmingham Bowl", "Boca Raton Bowl", "Cure Bowl",
+  "Fenway Bowl", "First Responder Bowl", "Gasparilla Bowl", "Hawai'i Bowl", "Arizona Bowl",
+  "Camellia Bowl", "Frisco Bowl", "Myrtle Beach Bowl", "New Mexico Bowl", "New Orleans Bowl",
+  "LA Bowl", "Famous Idaho Potato Bowl", "GameAbove Sports Bowl", "68 Ventures Bowl",
+  "Rate Bowl", "Xbox Bowl", "Salute to Veterans Bowl",
+]
+context = ["Bowl Game"]
+games = [
+  "College Football", "NCAA Football", "College Football Playoff", "CFP National Championship",
+  "College Football Playoff National Championship", "Army-Navy Game",
+]
+exclude = [
+  "College Football Live", "College Football Scoreboard", "College Football Today",
+  "College Football Studio", "College Football Final", "Always College Football",
+  "College Football Playoff Kickoff", "College Football Playoff Rankings",
+  "College Football Playoff Selection", "College Football Countdown", "College Football Daily",
+  "College GameDay", "Big Noon Kickoff", "Joel Klatt", "SEC Nation", "Inside the 12",
+  "College Basketball", "Men's Basketball", "Women's Basketball", "NCAA Basketball", "NCAAB",
+  "Basketball", "Volleyball", "Baseball", "Softball", "Hockey", "Lacrosse", "Wrestling",
+  "Women's Soccer", "Men's Soccer", "NJCAA", "Division II", "Division III",
+  "High School Football", "Puppy Bowl", "Super Bowl", "NFL", "UFL", "CFL", "Arena Football",
+]
+
+  # SEC
+  [[league.team]]
+  key = "alabama"
+  name = "Alabama Crimson Tide"
+  short = "Alabama"
+  abbr = "ALA"
+  weak = ["Crimson Tide"]
+
+  [[league.team]]
+  key = "arkansas"
+  name = "Arkansas Razorbacks"
+  short = "Arkansas"
+  abbr = "ARK"
+  weak = ["Razorbacks"]
+
+  [[league.team]]
+  key = "auburn"
+  name = "Auburn Tigers"
+  short = "Auburn"
+  abbr = "AUB"
+  weak = ["War Eagle"]
+
+  [[league.team]]
+  key = "florida"
+  name = "Florida Gators"
+  short = "Florida"
+  abbr = "FLA"
+  weak = ["Gators"]
+
+  [[league.team]]
+  key = "georgia"
+  name = "Georgia Bulldogs"
+  short = "Georgia"
+  abbr = "UGA"
+  weak = []
+
+  [[league.team]]
+  key = "kentucky"
+  name = "Kentucky Wildcats"
+  short = "Kentucky"
+  abbr = "UK"
+  weak = []
+
+  [[league.team]]
+  key = "lsu"
+  name = "LSU Tigers"
+  short = "LSU"
+  abbr = "LSU"
+  weak = ["Louisiana State"]
+
+  [[league.team]]
+  key = "miss_st"
+  name = "Mississippi State Bulldogs"
+  short = "Mississippi State"
+  abbr = "MSST"
+  weak = ["Mississippi St", "Miss State"]
+
+  [[league.team]]
+  key = "missouri"
+  name = "Missouri Tigers"
+  short = "Missouri"
+  abbr = "MIZ"
+  weak = ["Mizzou"]
+
+  [[league.team]]
+  key = "oklahoma"
+  name = "Oklahoma Sooners"
+  short = "Oklahoma"
+  abbr = "OU"
+  weak = ["Sooners"]
+
+  [[league.team]]
+  key = "ole_miss"
+  name = "Ole Miss Rebels"
+  short = "Ole Miss"
+  abbr = "MISS"
+  weak = ["Mississippi"]
+
+  [[league.team]]
+  key = "south_carolina"
+  name = "South Carolina Gamecocks"
+  short = "South Carolina"
+  abbr = "SC"
+  weak = ["S Carolina", "Gamecocks"]
+
+  [[league.team]]
+  key = "tennessee"
+  name = "Tennessee Volunteers"
+  short = "Tennessee"
+  abbr = "TENN"
+  weak = ["Volunteers", "Vols"]
+
+  [[league.team]]
+  key = "texas"
+  name = "Texas Longhorns"
+  short = "Texas"
+  abbr = "TEX"
+  weak = ["Longhorns"]
+
+  [[league.team]]
+  key = "texas_am"
+  name = "Texas A&M Aggies"
+  short = "Texas A&M"
+  abbr = "TAMU"
+  weak = []
+
+  [[league.team]]
+  key = "vanderbilt"
+  name = "Vanderbilt Commodores"
+  short = "Vanderbilt"
+  abbr = "VAN"
+  weak = ["Commodores"]
+
+  # Big Ten
+  [[league.team]]
+  key = "illinois"
+  name = "Illinois Fighting Illini"
+  short = "Illinois"
+  abbr = "ILL"
+  weak = ["Fighting Illini", "Illini"]
+
+  [[league.team]]
+  key = "indiana"
+  name = "Indiana Hoosiers"
+  short = "Indiana"
+  abbr = "IND"
+  weak = ["Hoosiers"]
+
+  [[league.team]]
+  key = "iowa"
+  name = "Iowa Hawkeyes"
+  short = "Iowa"
+  abbr = "IOWA"
+  weak = ["Hawkeyes"]
+
+  [[league.team]]
+  key = "maryland"
+  name = "Maryland Terrapins"
+  short = "Maryland"
+  abbr = "MD"
+  weak = ["Terrapins", "Terps"]
+
+  [[league.team]]
+  key = "michigan"
+  name = "Michigan Wolverines"
+  short = "Michigan"
+  abbr = "MICH"
+  weak = ["Wolverines"]
+
+  [[league.team]]
+  key = "michigan_st"
+  name = "Michigan State Spartans"
+  short = "Michigan State"
+  abbr = "MSU"
+  weak = ["Michigan St"]
+
+  [[league.team]]
+  key = "minnesota"
+  name = "Minnesota Golden Gophers"
+  short = "Minnesota"
+  abbr = "MINN"
+  weak = ["Golden Gophers", "Gophers"]
+
+  [[league.team]]
+  key = "nebraska"
+  name = "Nebraska Cornhuskers"
+  short = "Nebraska"
+  abbr = "NEB"
+  weak = ["Cornhuskers", "Huskers"]
+
+  [[league.team]]
+  key = "northwestern"
+  name = "Northwestern Wildcats"
+  short = "Northwestern"
+  abbr = "NU"
+  weak = []
+
+  [[league.team]]
+  key = "ohio_st"
+  name = "Ohio State Buckeyes"
+  short = "Ohio State"
+  abbr = "OSU"
+  weak = ["Ohio St", "Buckeyes"]
+
+  [[league.team]]
+  key = "oregon"
+  name = "Oregon Ducks"
+  short = "Oregon"
+  abbr = "ORE"
+  weak = []
+
+  [[league.team]]
+  key = "penn_st"
+  name = "Penn State Nittany Lions"
+  short = "Penn State"
+  abbr = "PSU"
+  weak = ["Penn St", "Nittany Lions"]
+
+  [[league.team]]
+  key = "purdue"
+  name = "Purdue Boilermakers"
+  short = "Purdue"
+  abbr = "PUR"
+  weak = ["Boilermakers"]
+
+  [[league.team]]
+  key = "rutgers"
+  name = "Rutgers Scarlet Knights"
+  short = "Rutgers"
+  abbr = "RUT"
+  weak = ["Scarlet Knights"]
+
+  [[league.team]]
+  key = "ucla"
+  name = "UCLA Bruins"
+  short = "UCLA"
+  abbr = "UCLA"
+  weak = []
+
+  [[league.team]]
+  key = "usc"
+  name = "USC Trojans"
+  short = "USC"
+  abbr = "USC"
+  weak = ["Southern California", "Southern Cal"]
+
+  [[league.team]]
+  key = "washington"
+  name = "Washington Huskies"
+  short = "Washington"
+  abbr = "WASH"
+  weak = []
+
+  [[league.team]]
+  key = "wisconsin"
+  name = "Wisconsin Badgers"
+  short = "Wisconsin"
+  abbr = "WIS"
+  weak = ["Badgers"]
+
+  # Big 12
+  [[league.team]]
+  key = "arizona"
+  name = "Arizona Wildcats"
+  short = "Arizona"
+  abbr = "ARIZ"
+  weak = []
+
+  [[league.team]]
+  key = "arizona_st"
+  name = "Arizona State Sun Devils"
+  short = "Arizona State"
+  abbr = "ASU"
+  weak = ["Arizona St", "Sun Devils"]
+
+  [[league.team]]
+  key = "baylor"
+  name = "Baylor Bears"
+  short = "Baylor"
+  abbr = "BAY"
+  weak = []
+
+  [[league.team]]
+  key = "byu"
+  name = "BYU Cougars"
+  short = "BYU"
+  abbr = "BYU"
+  weak = ["Brigham Young"]
+
+  [[league.team]]
+  key = "cincinnati"
+  name = "Cincinnati Bearcats"
+  short = "Cincinnati"
+  abbr = "CIN"
+  weak = ["Bearcats"]
+
+  [[league.team]]
+  key = "colorado"
+  name = "Colorado Buffaloes"
+  short = "Colorado"
+  abbr = "COLO"
+  weak = ["Buffaloes"]
+
+  [[league.team]]
+  key = "houston"
+  name = "Houston Cougars"
+  short = "Houston"
+  abbr = "HOU"
+  weak = []
+
+  [[league.team]]
+  key = "iowa_st"
+  name = "Iowa State Cyclones"
+  short = "Iowa State"
+  abbr = "ISU"
+  weak = ["Iowa St", "Cyclones"]
+
+  [[league.team]]
+  key = "kansas"
+  name = "Kansas Jayhawks"
+  short = "Kansas"
+  abbr = "KU"
+  weak = ["Jayhawks"]
+
+  [[league.team]]
+  key = "kansas_st"
+  name = "Kansas State Wildcats"
+  short = "Kansas State"
+  abbr = "KSU"
+  weak = ["Kansas St", "K-State"]
+
+  [[league.team]]
+  key = "oklahoma_st"
+  name = "Oklahoma State Cowboys"
+  short = "Oklahoma State"
+  abbr = "OKST"
+  weak = ["Oklahoma St"]
+
+  [[league.team]]
+  key = "tcu"
+  name = "TCU Horned Frogs"
+  short = "TCU"
+  abbr = "TCU"
+  weak = ["Texas Christian", "Horned Frogs"]
+
+  [[league.team]]
+  key = "texas_tech"
+  name = "Texas Tech Red Raiders"
+  short = "Texas Tech"
+  abbr = "TTU"
+  weak = ["Red Raiders"]
+
+  [[league.team]]
+  key = "ucf"
+  name = "UCF Knights"
+  short = "UCF"
+  abbr = "UCF"
+  weak = ["Central Florida"]
+
+  [[league.team]]
+  key = "utah"
+  name = "Utah Utes"
+  short = "Utah"
+  abbr = "UTAH"
+  weak = ["Utes"]
+
+  [[league.team]]
+  key = "west_virginia"
+  name = "West Virginia Mountaineers"
+  short = "West Virginia"
+  abbr = "WVU"
+  weak = ["Mountaineers"]
+
+  # ACC
+  [[league.team]]
+  key = "boston_college"
+  name = "Boston College Eagles"
+  short = "Boston College"
+  abbr = "BC"
+  weak = []
+
+  [[league.team]]
+  key = "california"
+  name = "California Golden Bears"
+  short = "California"
+  abbr = "CAL"
+  weak = ["Cal", "Golden Bears"]
+
+  [[league.team]]
+  key = "clemson"
+  name = "Clemson Tigers"
+  short = "Clemson"
+  abbr = "CLEM"
+  weak = []
+
+  [[league.team]]
+  key = "duke"
+  name = "Duke Blue Devils"
+  short = "Duke"
+  abbr = "DUKE"
+  weak = ["Blue Devils"]
+
+  [[league.team]]
+  key = "florida_st"
+  name = "Florida State Seminoles"
+  short = "Florida State"
+  abbr = "FSU"
+  weak = ["Florida St", "Seminoles"]
+
+  [[league.team]]
+  key = "georgia_tech"
+  name = "Georgia Tech Yellow Jackets"
+  short = "Georgia Tech"
+  abbr = "GT"
+  weak = ["Yellow Jackets"]
+
+  [[league.team]]
+  key = "louisville"
+  name = "Louisville Cardinals"
+  short = "Louisville"
+  abbr = "LOU"
+  weak = []
+
+  [[league.team]]
+  key = "miami_fl"
+  name = "Miami Hurricanes"
+  short = "Miami"
+  abbr = "MIA"
+  weak = ["Miami (FL)", "Miami Florida"]
+
+  [[league.team]]
+  key = "nc_state"
+  name = "NC State Wolfpack"
+  short = "NC State"
+  abbr = "NCST"
+  weak = ["North Carolina State", "N.C. State", "Wolfpack"]
+
+  [[league.team]]
+  key = "north_carolina"
+  name = "North Carolina Tar Heels"
+  short = "North Carolina"
+  abbr = "UNC"
+  weak = ["Tar Heels"]
+
+  [[league.team]]
+  key = "pitt"
+  name = "Pitt Panthers"
+  short = "Pitt"
+  abbr = "PITT"
+  weak = ["Pittsburgh"]
+
+  [[league.team]]
+  key = "smu"
+  name = "SMU Mustangs"
+  short = "SMU"
+  abbr = "SMU"
+  weak = ["Southern Methodist"]
+
+  [[league.team]]
+  key = "stanford"
+  name = "Stanford Cardinal"
+  short = "Stanford"
+  abbr = "STAN"
+  weak = []
+
+  [[league.team]]
+  key = "syracuse"
+  name = "Syracuse Orange"
+  short = "Syracuse"
+  abbr = "CUSE"
+  weak = []
+
+  [[league.team]]
+  key = "virginia"
+  name = "Virginia Cavaliers"
+  short = "Virginia"
+  abbr = "UVA"
+  weak = []
+
+  [[league.team]]
+  key = "virginia_tech"
+  name = "Virginia Tech Hokies"
+  short = "Virginia Tech"
+  abbr = "VT"
+  weak = ["Hokies"]
+
+  [[league.team]]
+  key = "wake_forest"
+  name = "Wake Forest Demon Deacons"
+  short = "Wake Forest"
+  abbr = "WAKE"
+  weak = ["Demon Deacons"]
+
+  # Pac-12
+  [[league.team]]
+  key = "boise_st"
+  name = "Boise State Broncos"
+  short = "Boise State"
+  abbr = "BSU"
+  weak = ["Boise St"]
+
+  [[league.team]]
+  key = "colorado_st"
+  name = "Colorado State Rams"
+  short = "Colorado State"
+  abbr = "CSU"
+  weak = ["Colorado St"]
+
+  [[league.team]]
+  key = "fresno_st"
+  name = "Fresno State Bulldogs"
+  short = "Fresno State"
+  abbr = "FRES"
+  weak = ["Fresno St"]
+
+  [[league.team]]
+  key = "oregon_st"
+  name = "Oregon State Beavers"
+  short = "Oregon State"
+  abbr = "OSU"
+  weak = ["Oregon St", "Beavers"]
+
+  [[league.team]]
+  key = "san_diego_st"
+  name = "San Diego State Aztecs"
+  short = "San Diego State"
+  abbr = "SDSU"
+  weak = ["San Diego St", "Aztecs"]
+
+  [[league.team]]
+  key = "texas_state"
+  name = "Texas State Bobcats"
+  short = "Texas State"
+  abbr = "TXST"
+  weak = ["Texas St"]
+
+  [[league.team]]
+  key = "utah_st"
+  name = "Utah State Aggies"
+  short = "Utah State"
+  abbr = "USU"
+  weak = ["Utah St"]
+
+  [[league.team]]
+  key = "washington_st"
+  name = "Washington State Cougars"
+  short = "Washington State"
+  abbr = "WSU"
+  weak = ["Washington St"]
+
+  # Mountain West
+  [[league.team]]
+  key = "air_force"
+  name = "Air Force Falcons"
+  short = "Air Force"
+  abbr = "AFA"
+  weak = []
+
+  [[league.team]]
+  key = "hawaii"
+  name = "Hawaii Rainbow Warriors"
+  short = "Hawaii"
+  abbr = "HAW"
+  weak = ["Hawai'i"]
+
+  [[league.team]]
+  key = "nevada"
+  name = "Nevada Wolf Pack"
+  short = "Nevada"
+  abbr = "NEV"
+  weak = []
+
+  [[league.team]]
+  key = "new_mexico"
+  name = "New Mexico Lobos"
+  short = "New Mexico"
+  abbr = "UNM"
+  weak = ["Lobos"]
+
+  [[league.team]]
+  key = "north_dakota_st"
+  name = "North Dakota State Bison"
+  short = "North Dakota State"
+  abbr = "NDSU"
+  weak = ["North Dakota St"]
+
+  [[league.team]]
+  key = "northern_illinois"
+  name = "Northern Illinois Huskies"
+  short = "Northern Illinois"
+  abbr = "NIU"
+  weak = ["Northern Ill"]
+
+  [[league.team]]
+  key = "san_jose_st"
+  name = "San Jose State Spartans"
+  short = "San Jose State"
+  abbr = "SJSU"
+  weak = ["San Jose St", "San José State", "San José St"]
+
+  [[league.team]]
+  key = "unlv"
+  name = "UNLV Rebels"
+  short = "UNLV"
+  abbr = "UNLV"
+  weak = ["Nevada-Las Vegas"]
+
+  [[league.team]]
+  key = "utep"
+  name = "UTEP Miners"
+  short = "UTEP"
+  abbr = "UTEP"
+  weak = ["Texas-El Paso"]
+
+  [[league.team]]
+  key = "wyoming"
+  name = "Wyoming Cowboys"
+  short = "Wyoming"
+  abbr = "WYO"
+  weak = []
+
+  # American
+  [[league.team]]
+  key = "army"
+  name = "Army Black Knights"
+  short = "Army"
+  abbr = "ARMY"
+  weak = []
+
+  [[league.team]]
+  key = "charlotte"
+  name = "Charlotte 49ers"
+  short = "Charlotte"
+  abbr = "CLT"
+  weak = []
+
+  [[league.team]]
+  key = "east_carolina"
+  name = "East Carolina Pirates"
+  short = "East Carolina"
+  abbr = "ECU"
+  weak = []
+
+  [[league.team]]
+  key = "florida_atlantic"
+  name = "Florida Atlantic Owls"
+  short = "Florida Atlantic"
+  abbr = "FAU"
+  weak = []
+
+  [[league.team]]
+  key = "memphis"
+  name = "Memphis Tigers"
+  short = "Memphis"
+  abbr = "MEM"
+  weak = []
+
+  [[league.team]]
+  key = "navy"
+  name = "Navy Midshipmen"
+  short = "Navy"
+  abbr = "NAVY"
+  weak = ["Midshipmen"]
+
+  [[league.team]]
+  key = "north_texas"
+  name = "North Texas Mean Green"
+  short = "North Texas"
+  abbr = "UNT"
+  weak = ["Mean Green"]
+
+  [[league.team]]
+  key = "rice"
+  name = "Rice Owls"
+  short = "Rice"
+  abbr = "RICE"
+  weak = []
+
+  [[league.team]]
+  key = "temple"
+  name = "Temple Owls"
+  short = "Temple"
+  abbr = "TEM"
+  weak = []
+
+  [[league.team]]
+  key = "tulane"
+  name = "Tulane Green Wave"
+  short = "Tulane"
+  abbr = "TUL"
+  weak = ["Green Wave"]
+
+  [[league.team]]
+  key = "tulsa"
+  name = "Tulsa Golden Hurricane"
+  short = "Tulsa"
+  abbr = "TLSA"
+  weak = ["Golden Hurricane"]
+
+  [[league.team]]
+  key = "uab"
+  name = "UAB Blazers"
+  short = "UAB"
+  abbr = "UAB"
+  weak = ["Alabama-Birmingham"]
+
+  [[league.team]]
+  key = "south_florida"
+  name = "South Florida Bulls"
+  short = "South Florida"
+  abbr = "USF"
+  weak = ["USF", "South Fla"]
+
+  [[league.team]]
+  key = "utsa"
+  name = "UTSA Roadrunners"
+  short = "UTSA"
+  abbr = "UTSA"
+  weak = ["Texas-San Antonio", "UT San Antonio", "Roadrunners"]
+
+  # Sun Belt
+  [[league.team]]
+  key = "app_state"
+  name = "Appalachian State Mountaineers"
+  short = "Appalachian State"
+  abbr = "APP"
+  weak = ["App State", "Appalachian St"]
+
+  [[league.team]]
+  key = "arkansas_st"
+  name = "Arkansas State Red Wolves"
+  short = "Arkansas State"
+  abbr = "ARST"
+  weak = ["Arkansas St", "Red Wolves"]
+
+  [[league.team]]
+  key = "coastal_carolina"
+  name = "Coastal Carolina Chanticleers"
+  short = "Coastal Carolina"
+  abbr = "CCU"
+  weak = ["Chanticleers"]
+
+  [[league.team]]
+  key = "georgia_southern"
+  name = "Georgia Southern Eagles"
+  short = "Georgia Southern"
+  abbr = "GASO"
+  weak = []
+
+  [[league.team]]
+  key = "georgia_state"
+  name = "Georgia State Panthers"
+  short = "Georgia State"
+  abbr = "GSU"
+  weak = ["Georgia St"]
+
+  [[league.team]]
+  key = "james_madison"
+  name = "James Madison Dukes"
+  short = "James Madison"
+  abbr = "JMU"
+  weak = []
+
+  [[league.team]]
+  key = "louisiana"
+  name = "Louisiana Ragin' Cajuns"
+  short = "Louisiana"
+  abbr = "ULL"
+  weak = ["Louisiana-Lafayette", "UL Lafayette", "Ragin Cajuns", "Cajuns"]
+
+  [[league.team]]
+  key = "louisiana_tech"
+  name = "Louisiana Tech Bulldogs"
+  short = "Louisiana Tech"
+  abbr = "LT"
+  weak = ["La Tech"]
+
+  [[league.team]]
+  key = "marshall"
+  name = "Marshall Thundering Herd"
+  short = "Marshall"
+  abbr = "MRSH"
+  weak = ["Thundering Herd"]
+
+  [[league.team]]
+  key = "old_dominion"
+  name = "Old Dominion Monarchs"
+  short = "Old Dominion"
+  abbr = "ODU"
+  weak = ["Monarchs"]
+
+  [[league.team]]
+  key = "south_alabama"
+  name = "South Alabama Jaguars"
+  short = "South Alabama"
+  abbr = "USA"
+  weak = []
+
+  [[league.team]]
+  key = "southern_miss"
+  name = "Southern Miss Golden Eagles"
+  short = "Southern Miss"
+  abbr = "USM"
+  weak = ["Southern Mississippi"]
+
+  [[league.team]]
+  key = "troy"
+  name = "Troy Trojans"
+  short = "Troy"
+  abbr = "TROY"
+  weak = []
+
+  [[league.team]]
+  key = "ul_monroe"
+  name = "UL Monroe Warhawks"
+  short = "UL Monroe"
+  abbr = "ULM"
+  weak = ["Louisiana-Monroe", "Warhawks"]
+
+  # MAC
+  [[league.team]]
+  key = "akron"
+  name = "Akron Zips"
+  short = "Akron"
+  abbr = "AKR"
+  weak = ["Zips"]
+
+  [[league.team]]
+  key = "ball_st"
+  name = "Ball State Cardinals"
+  short = "Ball State"
+  abbr = "BALL"
+  weak = ["Ball St"]
+
+  [[league.team]]
+  key = "bowling_green"
+  name = "Bowling Green Falcons"
+  short = "Bowling Green"
+  abbr = "BGSU"
+  weak = []
+
+  [[league.team]]
+  key = "buffalo"
+  name = "Buffalo Bulls"
+  short = "Buffalo"
+  abbr = "BUFF"
+  weak = []
+
+  [[league.team]]
+  key = "central_michigan"
+  name = "Central Michigan Chippewas"
+  short = "Central Michigan"
+  abbr = "CMU"
+  weak = ["Central Mich", "Chippewas"]
+
+  [[league.team]]
+  key = "eastern_michigan"
+  name = "Eastern Michigan Eagles"
+  short = "Eastern Michigan"
+  abbr = "EMU"
+  weak = ["Eastern Mich"]
+
+  [[league.team]]
+  key = "kent_st"
+  name = "Kent State Golden Flashes"
+  short = "Kent State"
+  abbr = "KENT"
+  weak = ["Kent St", "Golden Flashes"]
+
+  [[league.team]]
+  key = "miami_oh"
+  name = "Miami (OH) RedHawks"
+  short = "Miami (OH)"
+  abbr = "M-OH"
+  weak = ["Miami Ohio", "Miami University", "RedHawks"]
+
+  [[league.team]]
+  key = "ohio"
+  name = "Ohio Bobcats"
+  short = "Ohio"
+  abbr = "OHIO"
+  weak = []
+
+  [[league.team]]
+  key = "toledo"
+  name = "Toledo Rockets"
+  short = "Toledo"
+  abbr = "TOL"
+  weak = []
+
+  [[league.team]]
+  key = "umass"
+  name = "UMass Minutemen"
+  short = "UMass"
+  abbr = "UMASS"
+  weak = ["Massachusetts", "Minutemen"]
+
+  [[league.team]]
+  key = "western_michigan"
+  name = "Western Michigan Broncos"
+  short = "Western Michigan"
+  abbr = "WMU"
+  weak = ["Western Mich"]
+
+  [[league.team]]
+  key = "sacramento_st"
+  name = "Sacramento State Hornets"
+  short = "Sacramento State"
+  abbr = "SAC"
+  weak = ["Sacramento St", "Sac State"]
+
+  # Conference USA
+  [[league.team]]
+  key = "delaware"
+  name = "Delaware Blue Hens"
+  short = "Delaware"
+  abbr = "DEL"
+  weak = ["Blue Hens"]
+
+  [[league.team]]
+  key = "fiu"
+  name = "FIU Panthers"
+  short = "FIU"
+  abbr = "FIU"
+  weak = ["Florida International"]
+
+  [[league.team]]
+  key = "jacksonville_st"
+  name = "Jacksonville State Gamecocks"
+  short = "Jacksonville State"
+  abbr = "JVST"
+  weak = ["Jacksonville St", "Jax State"]
+
+  [[league.team]]
+  key = "kennesaw_st"
+  name = "Kennesaw State Owls"
+  short = "Kennesaw State"
+  abbr = "KENN"
+  weak = ["Kennesaw St"]
+
+  [[league.team]]
+  key = "liberty"
+  name = "Liberty Flames"
+  short = "Liberty"
+  abbr = "LIB"
+  weak = []
+
+  [[league.team]]
+  key = "middle_tennessee"
+  name = "Middle Tennessee Blue Raiders"
+  short = "Middle Tennessee"
+  abbr = "MTSU"
+  weak = ["Middle Tennessee State", "Middle Tenn", "Blue Raiders"]
+
+  [[league.team]]
+  key = "missouri_st"
+  name = "Missouri State Bears"
+  short = "Missouri State"
+  abbr = "MOST"
+  weak = ["Missouri St"]
+
+  [[league.team]]
+  key = "new_mexico_st"
+  name = "New Mexico State Aggies"
+  short = "New Mexico State"
+  abbr = "NMSU"
+  weak = ["New Mexico St"]
+
+  [[league.team]]
+  key = "sam_houston"
+  name = "Sam Houston Bearkats"
+  short = "Sam Houston"
+  abbr = "SHSU"
+  weak = ["Sam Houston State", "Sam Houston St", "Bearkats"]
+
+  [[league.team]]
+  key = "western_kentucky"
+  name = "Western Kentucky Hilltoppers"
+  short = "Western Kentucky"
+  abbr = "WKU"
+  weak = ["Western Ky", "Hilltoppers"]
+
+  # Independents
+  [[league.team]]
+  key = "notre_dame"
+  name = "Notre Dame Fighting Irish"
+  short = "Notre Dame"
+  abbr = "ND"
+  weak = ["Fighting Irish"]
+
+  [[league.team]]
+  key = "uconn"
+  name = "UConn Huskies"
+  short = "UConn"
+  abbr = "UCONN"
+  weak = ["Connecticut"]
+
 # --------------------------------------------------------------------------------------------------
 # Motorsport (§2.2)
 # --------------------------------------------------------------------------------------------------
@@ -1633,7 +3682,7 @@ events = [
 exclude = [
   "F1 Academy", "F1 TV", "F1 The Movie", "Drive to Survive", "F1 Esports",
   "F1 Sim Racing", "Formula 2", "Formula 3", "Grand Prix of Long Beach", "Long Beach Grand Prix",
-  "Grand Prix of St. Petersburg", "Detroit Grand Prix",
+  "Grand Prix of St. Petersburg", "Detroit Grand Prix", "Porsche Supercup", "Mobil 1 Supercup",
 ]
 
 [[league]]
@@ -1774,7 +3823,7 @@ events = [
   "6 Hours of Spa", "6 Hours of Fuji", "8 Hours of Bahrain", "Qatar 1812 km", "1812 km of Qatar",
 ]
 exclude = [
-  "Petit Le Mans", "European Le Mans Series", "Asian Le Mans Series", "Le Mans Cup",
+  "Petit Le Mans", "European Le Mans Series", "ELMS", "Asian Le Mans Series", "Le Mans Cup",
   "Road to Le Mans", "Le Mans Classic", "Le Mans 66",
 ]
 
@@ -1845,6 +3894,28 @@ name = "Super GT"
 kind = "motorsport"
 group = "sports_car"
 tokens = ["Super GT", "Autobacs Super GT", "Super GT Series"]
+
+[[league]]
+key = "elms"
+name = "European Le Mans Series"
+kind = "motorsport"
+group = "sports_car"
+tokens = ["European Le Mans Series", "ELMS"]
+events = [
+  "4 Hours of Barcelona", "4 Hours of Le Castellet", "4 Hours of Paul Ricard", "4 Hours of Imola",
+  "4 Hours of Spa", "4 Hours of Spa-Francorchamps", "4 Hours of Silverstone", "4 Hours of Portimao",
+  "4 Hours of Algarve", "4 Hours of Monza",
+]
+exclude = ["Asian Le Mans Series", "Le Mans Cup", "Michelin Le Mans Cup"]
+
+[[league]]
+key = "porsche_supercup"
+name = "Porsche Supercup"
+kind = "motorsport"
+group = "sports_car"
+tokens = ["Porsche Supercup", "Porsche Mobil 1 Supercup", "Mobil 1 Supercup"]
+context = ["Supercup"]
+exclude = ["Carrera Cup", "Porsche Carrera Cup", "DFL-Supercup", "UEFA Super Cup"]
 
 # Motorcycles
 
