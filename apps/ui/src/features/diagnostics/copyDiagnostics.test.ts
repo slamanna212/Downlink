@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as IpcModule from '../../api/ipc';
 
 const invoke = vi.fn();
-vi.mock('../../api/ipc', async (orig) => ({ ...(await orig<typeof import('../../api/ipc')>()), invoke: (...a: unknown[]) => invoke(...a) }));
+vi.mock('../../api/ipc', async (orig) => ({ ...(await orig<typeof IpcModule>()), invoke: (...a: unknown[]) => invoke(...a) }));
 
 async function fresh() {
   vi.resetModules();

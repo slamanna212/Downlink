@@ -28,7 +28,7 @@ function copyBySelection(text: string): boolean {
   document.body.appendChild(area);
   const active = document.activeElement as HTMLElement | null;
   area.select();
-  let ok = false;
+  let ok: boolean;
   try {
     ok = document.execCommand('copy');
   } catch {
