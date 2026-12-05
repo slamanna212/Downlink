@@ -65,6 +65,7 @@ export function SportsCommandPage() {
 
   return (
     <MultiviewScreen
+      title={t('command.sports.title')}
       sideWidth={railOpen ? dl.layout.commandRail : 0}
       onManualSet={onManualSet}
       onManualRemove={onManualRemove}

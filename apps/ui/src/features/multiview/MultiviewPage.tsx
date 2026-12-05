@@ -2,10 +2,14 @@ import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, use
 import { useLocation, useNavigate } from 'react-router';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useIdle } from '@mantine/hooks';
-import { Checkbox, Popover, SegmentedControl, Switch, TextInput, VisuallyHidden } from '@mantine/core';
+import { FocusTrap, SegmentedControl, TextInput, Tooltip } from '@mantine/core';
 import {
+  IconArrowBarToDown,
+  IconArrowLeft,
   IconArrowsMaximize,
+  IconCheck,
   IconGauge,
+  IconHeadphones,
   IconLayoutGrid,
   IconLayoutSidebarRight,
   IconMaximize,
@@ -14,8 +18,8 @@ import {
   IconPlus,
   IconReplace,
   IconSquareRoundedArrowUp,
+  IconSearch,
   IconVolume,
-  IconVolumeOff,
   IconX,
 } from '@tabler/icons-react';
 import { inTauri, invoke, listen, toAppError } from '../../api/ipc';
@@ -27,20 +31,26 @@ import { DLIconButton } from '../../components/DLIconButton/DLIconButton';
 import { Icon } from '../../components/Icon/Icon';
 import { notifyError } from '../../components/Notify/notify';
 import { t, type MessageKey } from '../../lib/i18n';
-import { progress } from '../../lib/time';
+import { minutesLeft, progress } from '../../lib/time';
 import { useNowEpoch } from '../../lib/useNow';
 import { useVideoBounds } from '../../lib/useVideoBounds';
 import { usePlayerStore } from '../../store/player';
 import { useUiStore } from '../../store/ui';
+import { isMac } from '../../lib/platform';
 import { dl } from '../../theme';
 import { playChannel } from '../player/actions';
 import { holdFullscreen, isFullscreenKey, releaseFullscreen, setFullscreen, toggleFullscreen } from '../player/fullscreen';
 import { ACTIVE_PHASES, holdSession, releaseSession } from '../player/session';
 import { SaveCenterControls } from '../command/SaveCenterControls';
-import { layoutFor, nextStyle, stylesFor, type GridArea, type LayoutStyle } from './layout';
+import { defaultStyle, layoutFor, nextStyle, stylesFor, type GridArea, type LayoutStyle } from './layout';
 import classes from './Multiview.module.css';
 
 const STYLE_ICON = { grid: IconLayoutGrid, featured: IconLayoutSidebarRight, pip: IconPictureInPicture } as const;
+
+/** Full screen: the bar shows while the pointer is this close to the bottom edge, and hides this long after it leaves. */
+const BAR_REVEAL_PX = 120;
+const BAR_HIDE_MS = 700;
+const FS_HINT_MS = 3000;
 
 const EMPTY: MultiviewState = { tiles: [], audible: 0, maxTiles: 4, streamLimit: null };
 
@@ -116,7 +126,7 @@ function useRaiseSurface(slot: number | undefined, channelId: number | null) {
 
 type PickerTab = 'favourites' | 'recent' | 'all';
 
-/** Add-channel mode: a checkbox per row; the picker stays open while channels go in and out. */
+/** Add-channel mode: a checkbox per row; the drawer stays open while channels go in and out. */
 interface PickerMulti {
   /** On screen or on the way. */
   checked: Set<number>;
@@ -127,15 +137,23 @@ interface PickerMulti {
   onToggle: (c: Channel, on: boolean) => void;
 }
 
+/** What the drawer is open for: adding channels, or replacing the channel of one tile. */
+type DrawerTarget = { mode: 'add' } | { mode: 'replace'; slot: number };
+
 /**
- * Channel picker: search plus Favourites / Recent / All. Single mode (replace a tile) picks one
- * channel and on-screen channels are disabled; multi mode (add channels) toggles checkboxes.
+ * Channel drawer (right side, over the wall): search plus Favorites / Recent / All. Replace mode picks
+ * one channel (on-screen channels are disabled); add mode toggles checkboxes and stays open.
  */
-function ChannelPicker({ onScreen, budgetText, onPick, multi }: {
+function ChannelDrawer({ title, subtitle, onScreen, used, budget, onPick, multi, onClose }: {
+  title: string;
+  subtitle: string;
+  /** Channel id → grid position (0 = main). */
   onScreen: Map<number, number>;
-  budgetText: string;
+  used: number;
+  budget: number;
   onPick?: (c: Channel) => void;
   multi?: PickerMulti;
+  onClose: () => void;
 }) {
   const [query, setQuery] = useState('');
   const deferred = useDeferredValue(query.trim());
@@ -150,66 +168,102 @@ function ChannelPicker({ onScreen, budgetText, onPick, multi }: {
   const listIds = list.map((c) => c.id);
   const nn = useNowNextWindow(listIds, `multiview-picker|${listIds.join(',')}`);
   const onNow = new Map((nn.data ?? []).map((x) => [x.channelId, x.now?.title ?? null]));
+  const full = used >= budget;
   return (
-    <div className={classes.picker}>
-      <TextInput
-        data-autofocus
-        placeholder={t('multiview.searchChannels')}
-        aria-label={t('multiview.searchChannels')}
-        value={query}
-        onChange={(e) => setQuery(e.currentTarget.value)}
-      />
-      {!query && (
-        <SegmentedControl
-          fullWidth
-          size="xs"
-          value={tab}
-          onChange={(v) => setTab(v as PickerTab)}
-          data={[
-            { value: 'favourites', label: t('multiview.tab.favourites') },
-            { value: 'recent', label: t('multiview.tab.recent') },
-            { value: 'all', label: t('multiview.tab.all') },
-          ]}
-        />
-      )}
-      <div className={classes.pickerList} role="listbox" aria-label={t('multiview.pickChannel')} aria-multiselectable={multi ? true : undefined}>
-        {list.length === 0 && <div className={classes.pickerEmpty}>{t(page?.isFetching ? 'button.loading' : 'multiview.noChannels')}</div>}
-        {list.map((c) => {
-          const slot = onScreen.get(c.id);
-          const checked = multi?.checked.has(c.id) ?? false;
-          const disabled = multi ? multi.locked.has(c.id) || (!checked && multi.full) : slot != null;
-          return (
-            <button
-              key={c.id}
-              type="button"
-              role="option"
-              aria-selected={checked}
-              className={classes.pickerRow}
-              disabled={disabled}
-              onClick={() => (multi ? multi.onToggle(c, !checked) : onPick?.(c))}
-            >
-              <ChannelLogo channelId={c.id} name={c.name} src={c.logo} density="compact" bare />
-              <span className={classes.pickerNumber}>{c.number ?? ''}</span>
-              <span className={classes.pickerText}>
-                <span className={classes.pickerName}>{c.name}</span>
-                {onNow.get(c.id) && <span className={classes.pickerNow}>{onNow.get(c.id)}</span>}
-              </span>
-              {multi ? (
-                <Checkbox.Indicator checked={checked} disabled={disabled} size="sm" aria-hidden />
-              ) : (
-                slot != null && <span className={classes.pickerHint}>{t('multiview.alreadyIn', { n: slot + 1 })}</span>
-              )}
-            </button>
-          );
-        })}
-      </div>
-      {page?.hasNextPage && (
-        <DLButton size="xs" loading={page.isFetchingNextPage} onClick={() => void page.fetchNextPage()}>
-          {t('button.loadMore')}
-        </DLButton>
-      )}
-      <div className={classes.pickerFooter}>{budgetText}</div>
-    </div>
+    <FocusTrap active>
+      <aside className={classes.drawer} aria-label={title}>
+        <div className={classes.drawerHead}>
+          <div className={classes.drawerTitles}>
+            <span className={classes.drawerTitle}>{title}</span>
+            <span className={classes.drawerSub}>{subtitle}</span>
+          </div>
+          <DLIconButton label={t('multiview.closeDrawer')} icon={IconX} variant="subtle" size="sm" onClick={onClose} />
+        </div>
+        <div className={classes.drawerSearch}>
+          <TextInput
+            data-autofocus
+            classNames={{ input: classes.searchInput, section: classes.searchIcon }}
+            leftSection={<Icon icon={IconSearch} size={16} />}
+            placeholder={t('multiview.searchChannels')}
+            aria-label={t('multiview.searchChannels')}
+            value={query}
+            onChange={(e) => setQuery(e.currentTarget.value)}
+          />
+          <div className={classes.tabs} role="tablist" aria-label={t('multiview.pickChannel')}>
+            {(['favourites', 'recent', 'all'] as const).map((k) => (
+              <button
+                key={k}
+                type="button"
+                role="tab"
+                className={classes.tab}
+                aria-selected={!query && tab === k}
+                onClick={() => {
+                  setTab(k);
+                  setQuery('');
+                }}
+              >
+                {t(`multiview.tab.${k}` as MessageKey)}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className={classes.drawerList} role="listbox" aria-label={t('multiview.pickChannel')} aria-multiselectable={multi ? true : undefined}>
+          {list.length === 0 && <div className={classes.pickerEmpty}>{t(page?.isFetching ? 'button.loading' : 'multiview.noChannels')}</div>}
+          {list.map((c) => {
+            const position = onScreen.get(c.id);
+            const on = position != null;
+            const checked = multi?.checked.has(c.id) ?? false;
+            const locked = multi?.locked.has(c.id) ?? false;
+            const disabled = multi ? locked || (!checked && multi.full) : on;
+            const hint = position == null ? null : position === 0 ? t('multiview.main') : t('multiview.tileN', { n: position + 1 });
+            return (
+              <button
+                key={c.id}
+                type="button"
+                role="option"
+                aria-selected={multi ? checked : false}
+                className={classes.pickerRow}
+                data-on={(multi && checked) || undefined}
+                data-dim={(disabled && !on) || (!multi && on) || undefined}
+                disabled={disabled}
+                onClick={() => (multi ? multi.onToggle(c, !checked) : onPick?.(c))}
+              >
+                <ChannelLogo channelId={c.id} name={c.name} src={c.logo} size={[44, 26]} bare />
+                <span className={classes.pickerNumber}>{c.number ?? ''}</span>
+                <span className={classes.pickerText}>
+                  <span className={classes.pickerName}>{c.name}</span>
+                  {onNow.get(c.id) && <span className={classes.pickerNow}>{onNow.get(c.id)}</span>}
+                </span>
+                {multi && (
+                  <span className={classes.check} data-checked={checked || undefined} data-locked={(checked && locked) || undefined} aria-hidden>
+                    {checked && <Icon icon={IconCheck} size={14} />}
+                  </span>
+                )}
+                {(multi ? checked && locked : on) && hint && <span className={classes.pickerHint}>{hint}</span>}
+              </button>
+            );
+          })}
+          {page?.hasNextPage && (
+            <div className={classes.loadMore}>
+              <DLButton size="xs" loading={page.isFetchingNextPage} onClick={() => void page.fetchNextPage()}>
+                {t('button.loadMore')}
+              </DLButton>
+            </div>
+          )}
+        </div>
+        <div className={classes.drawerFoot}>
+          <div className={classes.budget} role="img" aria-label={t('multiview.pickerBudget', { used, total: budget })}>
+            {Array.from({ length: budget }, (_, i) => (
+              <span key={i} className={classes.budgetDot} data-used={i < used || undefined} />
+            ))}
+          </div>
+          <span className={classes.budgetText}>{full ? t('multiview.limitReached') : t('multiview.moreAvailable', { n: budget - used })}</span>
+          <DLButton variant="default" size="sm" onClick={onClose}>
+            {t('multiview.done')}
+          </DLButton>
+        </div>
+      </aside>
+    </FocusTrap>
   );
 }
 
@@ -220,17 +274,17 @@ interface TileProps {
   area: GridArea;
   /** A floating tile (picture-in-picture mini player) sits over this one's bottom-right corner. */
   underFloat: boolean;
+  /** The window buttons cover this tile's top-right corner: its top row drops below them. */
+  underButtons: boolean;
   tile: MultiviewTile | undefined;
   channel: Channel | undefined;
   focused: boolean;
   audible: boolean;
-  pickerOpen: boolean;
-  picker: React.ReactNode;
-  onPickerChange: (open: boolean) => void;
-  /** The add-channel picker, offered by an empty slot. */
-  addOpen: boolean;
-  addPicker: React.ReactNode;
-  onAddChange: (open: boolean) => void;
+  /** The replace drawer is open for this tile. */
+  replacing: boolean;
+  onReplace: () => void;
+  /** The empty slot offers the add drawer. */
+  onAdd: () => void;
   onFocus: () => void;
   onListen: () => void;
   onMakeMain: () => void;
@@ -247,6 +301,10 @@ function Tile(p: TileProps) {
   const failed = p.tile?.state === 'Failed';
   const loading = p.tile && ['Resolving', 'Connecting', 'Buffering'].includes(p.tile.state);
   const hole = !!p.tile && p.tile.failure == null && SHOWS_VIDEO.has(p.tile.state);
+  const stop = (fn: () => void) => (e: React.MouseEvent) => {
+    e.stopPropagation();
+    fn();
+  };
   return (
     <div
       ref={ref}
@@ -254,42 +312,34 @@ function Tile(p: TileProps) {
       style={{ gridColumn: p.area.gridColumn, gridRow: p.area.gridRow }}
       data-floating={p.area.floating || undefined}
       data-under-float={p.underFloat || undefined}
+      data-under-buttons={p.underButtons || undefined}
       data-active={p.focused || undefined}
       data-audible={(p.audible && !!p.tile) || undefined}
       data-empty={!p.tile || undefined}
       data-failed={failed || undefined}
       data-hole={hole || undefined}
-      data-picker={p.pickerOpen || undefined}
+      data-picker={p.replacing || undefined}
       onMouseDown={p.onFocus}
+      onDoubleClick={p.position > 0 ? p.onMakeMain : undefined}
       aria-label={p.channel ? t('multiview.tileLabel', { n: p.position + 1, name: p.channel.name }) : t('multiview.emptySlot', { n: p.position + 1 })}
       role="group"
     >
       {!inTauri() && p.tile && !failed && <div className={classes.devVideo} aria-hidden>tile {p.position + 1}</div>}
       {!p.tile ? (
-        <Popover opened={p.addOpen} onChange={p.onAddChange} width={360} position="bottom" trapFocus withinPortal shadow="lg">
-          <div className={classes.empty}>
-            <Popover.Target>
-              <DLButton variant="default" icon={IconPlus} onClick={() => p.onAddChange(!p.addOpen)}>
-                {t('multiview.addChannel')}
-              </DLButton>
-            </Popover.Target>
-          </div>
-          <Popover.Dropdown>{p.addPicker}</Popover.Dropdown>
-        </Popover>
+        <div className={classes.empty}>
+          <DLButton variant="default" icon={IconPlus} onClick={p.onAdd}>
+            {t('multiview.addChannels')}
+          </DLButton>
+        </div>
       ) : failed && p.tile.failure === 'limit' ? (
         <div className={classes.limit} role="alert">
           <Icon icon={IconGauge} size={24} />
           <div className={classes.limitTitle}>{t('player.error.limit')}</div>
           <div className={classes.limitBody}>{t('multiview.limitBody')}</div>
           <div className={classes.limitActions}>
-            <Popover opened={p.pickerOpen} onChange={p.onPickerChange} width={360} position="bottom" trapFocus withinPortal shadow="lg">
-              <Popover.Target>
-                <DLButton variant="default" size="sm" onClick={() => p.onPickerChange(!p.pickerOpen)}>
-                  {t('multiview.replace')}
-                </DLButton>
-              </Popover.Target>
-              <Popover.Dropdown>{p.picker}</Popover.Dropdown>
-            </Popover>
+            <DLButton variant="default" size="sm" onClick={p.onReplace}>
+              {t('multiview.replace')}
+            </DLButton>
             <DLButton variant="subtle" size="sm" onClick={p.onRemove}>
               {t('multiview.remove')}
             </DLButton>
@@ -297,36 +347,42 @@ function Tile(p: TileProps) {
         </div>
       ) : (
         <>
-          {p.channel && (
-            <div className={`${classes.label} ${classes.glass}`}>
-              <ChannelLogo channelId={p.channel.id} name={p.channel.name} src={p.channel.logo} density="compact" bare />
-              <span className={classes.labelNumber}>{p.channel.number ?? ''}</span>
-              <span className={classes.labelName}>{p.channel.name}</span>
+          <div className={classes.top}>
+            {p.channel && (
+              <div className={`${classes.label} ${classes.glass}`}>
+                <ChannelLogo channelId={p.channel.id} name={p.channel.name} src={p.channel.logo} size={[36, 22]} bare />
+                <span className={classes.labelNumber}>{p.channel.number ?? ''}</span>
+                <span className={classes.labelName}>{p.channel.name}</span>
+              </div>
+            )}
+            {p.audible && (
+              <div className={`${classes.audioBadge} ${classes.glass}`}>
+                <Icon icon={IconVolume} size={16} />
+                {t('multiview.audio')}
+              </div>
+            )}
+            <div className={classes.spacer} />
+            <div className={classes.actions} role="toolbar" aria-label={t('multiview.tileActions')}>
+              {!p.audible && <DLIconButton label={t('multiview.listen')} icon={IconVolume} variant="overlay" size="xs" onClick={stop(p.onListen)} />}
+              {p.position > 0 && <DLIconButton label={t('multiview.makeMain')} icon={IconSquareRoundedArrowUp} variant="overlay" size="xs" onClick={stop(p.onMakeMain)} />}
+              <DLIconButton label={t('multiview.replace')} icon={IconReplace} variant="overlay" size="xs" pressed={p.replacing || undefined} onClick={stop(p.onReplace)} />
+              <DLIconButton label={t('multiview.fullScreen')} icon={IconArrowsMaximize} variant="overlay" size="xs" onClick={stop(p.onFullScreen)} />
+              {p.position > 0 && p.slot !== 0 && (
+                <DLIconButton label={t('multiview.removeTile')} icon={IconX} variant="overlay" size="xs" className={classes.removeAction} onClick={stop(p.onRemove)} />
+              )}
             </div>
-          )}
-          <div className={classes.audio}>
-            {p.audible ? <span className={classes.audioBadge}>{t('multiview.audio')}</span> : <Icon icon={IconVolumeOff} size={16} />}
           </div>
           {(loading || failed) && (
             <div className={classes.status} role="status">
               {failed ? t(`player.error.${p.tile.failure ?? 'stream'}` as MessageKey) : t(`player.state.${p.tile.state}` as MessageKey)}
             </div>
           )}
-          <div className={classes.actions}>
-            {!p.audible && <DLIconButton label={t('multiview.listen')} icon={IconVolume} variant="overlay" size="md" onClick={p.onListen} />}
-            {p.position !== 0 && <DLIconButton label={t('multiview.makeMain')} icon={IconSquareRoundedArrowUp} variant="overlay" size="md" onClick={p.onMakeMain} />}
-            <DLIconButton label={t('multiview.fullScreen')} icon={IconArrowsMaximize} variant="overlay" size="md" onClick={p.onFullScreen} />
-            <Popover opened={p.pickerOpen} onChange={p.onPickerChange} width={360} position="bottom" trapFocus withinPortal shadow="lg">
-              <Popover.Target>
-                <DLIconButton label={t('multiview.replace')} icon={IconReplace} variant="overlay" size="md" onClick={() => p.onPickerChange(!p.pickerOpen)} />
-              </Popover.Target>
-              <Popover.Dropdown>{p.picker}</Popover.Dropdown>
-            </Popover>
-            {p.slot !== 0 && <DLIconButton label={t('multiview.remove')} icon={IconX} variant="danger" size="md" onClick={p.onRemove} />}
-          </div>
           {p.programme && (
             <div className={classes.programme}>
-              <div className={classes.programmeTitle}>{p.programme.title ?? ''}</div>
+              <div className={classes.programmeLine}>
+                <span className={classes.programmeTitle}>{p.programme.title ?? ''}</span>
+                <span className={classes.programmeLeft}>{t('multiview.minLeft', { min: minutesLeft(p.programme.endUtc, p.now) })}</span>
+              </div>
               <div className={classes.programmeBar}>
                 <div style={{ width: `${progress(p.programme.startUtc, p.programme.endUtc, p.now) * 100}%` }} />
               </div>
@@ -336,6 +392,28 @@ function Tile(p: TileProps) {
       )}
     </div>
   );
+}
+
+const LAYOUTS: LayoutStyle[] = ['featured', 'grid', 'pip'];
+
+/** Number of grid columns in a template: "repeat(4, 1fr)" → 4, "3fr 1fr" → 2. */
+function columnCount(template: string): number {
+  const rep = template.match(/^repeat\((\d+),/);
+  return rep ? Number(rep[1]) : template.trim().split(/\s+/).length;
+}
+
+/** The tile's top-right corner sits under the window buttons (top row, last column, not floating). */
+function underWindowButtons(area: GridArea, columns: number): boolean {
+  if (area.floating) return false;
+  const [rowStart] = area.gridRow.split('/').map((x) => Number(x.trim()));
+  const colEnd = Number(area.gridColumn.split('/')[1]?.trim());
+  return rowStart === 1 && colEnd === columns + 1;
+}
+
+/** Why a layout is not offered for `count` tiles (the button's tooltip while disabled). */
+function layoutUnavailable(style: LayoutStyle, count: number): string {
+  if (style === 'pip') return t('multiview.layout.pipNeeds');
+  return count < 3 ? t('multiview.layout.featuredNeeds') : t('multiview.layout.featuredCount', { n: count });
 }
 
 /** What a screen built on multiview (the command center) can read and do. */
@@ -355,22 +433,24 @@ export interface MultiviewApi {
   remove: (slot: number) => void;
   listen: (slot: number) => void;
   focus: (slot: number) => void;
-  /** The layout the user picked (it falls back to grid when the tile count has no such layout). */
+  /** The layout the user picked, or the default (featured where the count has it, else grid) until they pick one. */
   style: LayoutStyle;
   /** Sets the layout. Reports nothing to `onStyleChange`. */
   setStyle: (style: LayoutStyle) => void;
 }
 
 export interface MultiviewScreenProps {
+  /** Wall name in the bar (default "Multiview"): the command center's name. */
+  title?: string;
   /** Rendered over the canvas, inside the view: the command center's rail and its auto-fill. */
   children?: (api: MultiviewApi) => ReactNode;
   /** Width kept clear on the right for a side rail (px); the grid and toolbar sit left of it. */
   sideWidth?: number;
   /** Height kept clear at the bottom (px) for a strip such as the headline ticker; the toolbar sits above it. */
   bottomInset?: number;
-  /** Extra toolbar controls, before Exit (a function gets the screen's API, e.g. to save the wall). */
+  /** Extra bar controls, before the full-screen button (a function gets the screen's API, e.g. to save the wall). */
   toolbarExtra?: ReactNode | ((api: MultiviewApi) => ReactNode);
-  /** Layout to start with (default grid). */
+  /** Layout to start with (default: featured where the tile count has it, else grid). */
   initialStyle?: LayoutStyle;
   /** The user changed the layout (toolbar or L). */
   onStyleChange?: (style: LayoutStyle) => void;
@@ -389,6 +469,7 @@ export function MultiviewPage() {
   const touch = useCallback(() => setEdited(true), []);
   return (
     <MultiviewScreen
+      title={saved?.name}
       onManualSet={touch}
       onManualRemove={touch}
       onStyleChange={touch}
@@ -407,7 +488,7 @@ export function MultiviewPage() {
   );
 }
 
-export function MultiviewScreen({ children, sideWidth = 0, bottomInset = 0, toolbarExtra, initialStyle = 'grid', onStyleChange, onManualSet, onManualRemove }: MultiviewScreenProps) {
+export function MultiviewScreen({ children, title, sideWidth = 0, bottomInset = 0, toolbarExtra, initialStyle, onStyleChange, onManualSet, onManualRemove }: MultiviewScreenProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const player = usePlayerStore((s) => s.player);
@@ -439,7 +520,8 @@ export function MultiviewScreen({ children, sideWidth = 0, bottomInset = 0, tool
   }, [arrangement, tiles]);
   const shown = useMemo(() => (order.length ? order : [0]), [order]);
   const styles = stylesFor(shown.length);
-  const [style, setStyle] = useState<LayoutStyle>(initialStyle);
+  // null until the user (or a saved center) picks one: the wall follows defaultStyle as tiles come and go.
+  const [picked, setStyle] = useState<LayoutStyle | null>(initialStyle ?? null);
   const changeStyle = useCallback(
     (next: LayoutStyle) => {
       setStyle(next);
@@ -447,18 +529,25 @@ export function MultiviewScreen({ children, sideWidth = 0, bottomInset = 0, tool
     },
     [onStyleChange, setStyle],
   );
-  const effectiveStyle = styles.includes(style) ? style : 'grid';
+  const effectiveStyle = picked != null && styles.includes(picked) ? picked : defaultStyle(shown.length);
+  const style = picked ?? effectiveStyle;
   const spec = layoutFor(shown.length, effectiveStyle);
 
   const [focused, setFocused] = useState(0);
   const [audioFollows, setAudioFollows] = useState(true);
-  const [pickerSlot, setPickerSlot] = useState<number | null>(null);
-  const [addOpen, setAddOpen] = useState(false);
-  const [toolbarHover, setToolbarHover] = useState(false);
-  // Chrome (focus ring, audio badge, tile actions, toolbar) fades after a few seconds without input,
-  // like the player's control bar; it stays while the pointer rests on the toolbar or a picker is open.
+  const [drawer, setDrawer] = useState<DrawerTarget | null>(null);
+  const [barHover, setBarHover] = useState(false);
+  // Full screen: the bar hides until the pointer nears the bottom edge (or a drawer is open); a hint
+  // says so for a few seconds after entering.
+  const [barShown, setBarShown] = useState(false);
+  const [fsHint, setFsHint] = useState(false);
+  const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // The cursor hides after a few seconds without input; the programme strips fade with it, and in full
+  // screen also while the bar is hidden (a hovered tile keeps its strip until idle).
   const idle = useIdle(dl.controlsIdleMs, { events: ['mousemove', 'mousedown', 'keydown', 'touchstart', 'wheel'], initialState: false });
-  const chromeHidden = idle && !toolbarHover && !addOpen && pickerSlot == null;
+  const barVisible = !fullscreen || barShown || drawer != null;
+  const chromeOff = drawer == null && (idle || !barVisible);
+  const cursorHidden = idle && drawer == null && !barHover;
   const rootRef = useRef<HTMLDivElement | null>(null);
 
   // Keep the session (main player) alive while here; every tile stops when leaving (rule 6). Window
@@ -514,7 +603,7 @@ export function MultiviewScreen({ children, sideWidth = 0, bottomInset = 0, tool
   );
   const setTile = useCallback(
     (slot: number, channelId: number) => {
-      setPickerSlot(null);
+      setDrawer(null);
       onManualSet?.(slot, channelId);
       return assignTile(slot, channelId);
     },
@@ -599,7 +688,14 @@ export function MultiviewScreen({ children, sideWidth = 0, bottomInset = 0, tool
         toggleFullscreen();
         return;
       }
-      if (e.ctrlKey || e.metaKey || e.altKey || pickerSlot != null || addOpen) return;
+      if (drawer != null) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          setDrawer(null);
+        }
+        return;
+      }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       const target = e.target as HTMLElement | null;
       if (target && ['INPUT', 'TEXTAREA'].includes(target.tagName)) return;
       if (/^[1-9]$/.test(e.key)) {
@@ -609,7 +705,7 @@ export function MultiviewScreen({ children, sideWidth = 0, bottomInset = 0, tool
       else if (e.key === 'Enter' && order.indexOf(focused) > 0) makeMain(focused);
       else if (e.key === 'f' || e.key === 'F') void fullScreen(focused);
       else if ((e.key === 'Delete' || e.key === 'Backspace') && focused !== 0) removeByUser(focused);
-      else if (e.key === 'n' || e.key === 'N') setAddOpen(true);
+      else if (e.key === 'n' || e.key === 'N') setDrawer({ mode: 'add' });
       else if (e.key === 'l' || e.key === 'L') changeStyle(nextStyle(effectiveStyle, styles));
       else if (e.key === 'Escape') {
         if (fullscreen) setFullscreen(false);
@@ -619,13 +715,7 @@ export function MultiviewScreen({ children, sideWidth = 0, bottomInset = 0, tool
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [order, focused, pickerSlot, addOpen, freeSlot, focus, listen_, makeMain, fullScreen, removeByUser, exit, effectiveStyle, styles, fullscreen, changeStyle]);
-
-  const pickerBudget = t('multiview.pickerBudget', { used: inUse, total: budget });
-  const picker = (slot: number) => (
-    <ChannelPicker onScreen={onScreen} budgetText={pickerBudget} onPick={(c) => void setTile(slot, c.id)} />
-  );
-  const addPicker = <ChannelPicker onScreen={onScreen} budgetText={pickerBudget} multi={multi} />;
+  }, [order, focused, drawer, freeSlot, focus, listen_, makeMain, fullScreen, removeByUser, exit, effectiveStyle, styles, fullscreen, changeStyle]);
 
   const layoutKey = [effectiveStyle, ...shown.map((slot) => {
     const x = tiles.get(slot);
@@ -639,13 +729,69 @@ export function MultiviewScreen({ children, sideWidth = 0, bottomInset = 0, tool
   useRaiseSurface(float.raise, float.channelId);
   const api: MultiviewApi = { tiles, focused, audible: mv.audible, maxTiles: mv.maxTiles, loaded: mv.loaded, budget, assignTile, remove, listen: listen_, focus, style, setStyle };
 
+  // Full-screen bar: shown near the bottom edge, hidden a moment after the pointer leaves it.
+  const showBar = useCallback(() => {
+    if (hideTimer.current) clearTimeout(hideTimer.current);
+    hideTimer.current = null;
+    setBarShown(true);
+    setFsHint(false);
+  }, []);
+  const hideBarSoon = useCallback(() => {
+    if (hideTimer.current) return;
+    hideTimer.current = setTimeout(() => {
+      hideTimer.current = null;
+      setBarShown(false);
+    }, BAR_HIDE_MS);
+  }, []);
+  // Entering or leaving full screen starts with the bar hidden and (entering) the hint shown.
+  const [fsFor, setFsFor] = useState(fullscreen);
+  if (fsFor !== fullscreen) {
+    setFsFor(fullscreen);
+    setBarShown(false);
+    setFsHint(fullscreen);
+  }
+  useEffect(() => {
+    if (hideTimer.current) clearTimeout(hideTimer.current);
+    hideTimer.current = null;
+    if (!fullscreen) return;
+    const hint = setTimeout(() => setFsHint(false), FS_HINT_MS);
+    return () => clearTimeout(hint);
+  }, [fullscreen]);
+  useEffect(() => () => {
+    if (hideTimer.current) clearTimeout(hideTimer.current);
+  }, []);
+  const onPointer = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!fullscreen) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    if (e.clientY > r.bottom - bottomInset - BAR_REVEAL_PX) showBar();
+    else hideBarSoon();
+  };
+
+  const replaceSlot = drawer?.mode === 'replace' ? drawer.slot : null;
+  const replaceChannel = replaceSlot != null ? byId.get(tiles.get(replaceSlot)?.channelId ?? -1) : undefined;
+  const used = reserved.size;
+  // Windows and Linux draw the window buttons over the top-right corner of the content (not in full
+  // screen, and not under a command center rail).
+  const windowButtons = !fullscreen && !isMac();
+  const columns = columnCount(spec.gridTemplateColumns);
+  const exitLabel = mainChannel != null ? t('multiview.toPlayer') : t('multiview.toChannels');
+
   return (
     <div
       ref={rootRef}
       className={classes.root}
-      data-idle={chromeHidden || undefined}
+      data-idle={cursorHidden || undefined}
+      data-chrome-off={chromeOff || undefined}
+      data-fullscreen={fullscreen || undefined}
+      data-window-buttons={windowButtons || undefined}
       data-side={sideWidth > 0 || undefined}
-      style={{ '--mv-side': `${sideWidth}px`, '--mv-bottom': `${bottomInset}px` } as React.CSSProperties}
+      onMouseMove={onPointer}
+      onMouseLeave={() => fullscreen && hideBarSoon()}
+      style={{
+        '--mv-side': `${sideWidth}px`,
+        '--mv-bottom': `${bottomInset}px`,
+        '--mv-titlebar': `${dl.layout.titleBar}px`,
+      } as React.CSSProperties}
     >
       <svg className={classes.canvas} aria-hidden>
         <path d={canvas} fillRule="evenodd" />
@@ -661,16 +807,14 @@ export function MultiviewScreen({ children, sideWidth = 0, bottomInset = 0, tool
               position={position}
               area={spec.areas[position] ?? { gridColumn: 'auto', gridRow: 'auto' }}
               underFloat={float.position > 0 && position === 0}
+              underButtons={windowButtons && sideWidth === 0 && underWindowButtons(spec.areas[position] ?? { gridColumn: '', gridRow: '' }, columns)}
               tile={tile}
               channel={tile ? byId.get(tile.channelId) : undefined}
               focused={focused === slot}
               audible={mv.audible === slot}
-              pickerOpen={pickerSlot === slot}
-              picker={picker(slot)}
-              onPickerChange={(open) => setPickerSlot(open ? slot : null)}
-              addOpen={addOpen && order.length === 0}
-              addPicker={addPicker}
-              onAddChange={setAddOpen}
+              replacing={replaceSlot === slot}
+              onReplace={() => setDrawer(replaceSlot === slot ? null : { mode: 'replace', slot })}
+              onAdd={() => setDrawer({ mode: 'add' })}
               onFocus={() => focus(slot)}
               onListen={() => listen_(slot)}
               onMakeMain={() => makeMain(slot)}
@@ -682,49 +826,107 @@ export function MultiviewScreen({ children, sideWidth = 0, bottomInset = 0, tool
           );
         })}
       </div>
-      <div className={`${classes.toolbar} ${classes.glass}`} role="toolbar" aria-label={t('player.multiview')}
-        onMouseEnter={() => setToolbarHover(true)} onMouseLeave={() => setToolbarHover(false)}>
-        {order.length > 0 && (
-          <Popover opened={addOpen} onChange={setAddOpen} width={360} position="top" trapFocus withinPortal shadow="lg">
-            <Popover.Target>
-              <DLButton variant="default" size="sm" icon={IconPlus} keyHint="N" onClick={() => setAddOpen((o) => !o)}>
-                {t('multiview.addChannel')}
-              </DLButton>
-            </Popover.Target>
-            <Popover.Dropdown>{addPicker}</Popover.Dropdown>
-          </Popover>
-        )}
-        {styles.length > 1 && (
-          <SegmentedControl
-            size="xs"
-            value={effectiveStyle}
-            onChange={(v) => changeStyle(v as LayoutStyle)}
-            aria-label={t('multiview.layout')}
-            data={styles.map((l) => ({
-              value: l,
-              label: (
-                <>
-                  <Icon icon={STYLE_ICON[l]} size={16} />
-                  <VisuallyHidden>{t(`multiview.layout.${l}` as MessageKey)}</VisuallyHidden>
-                </>
-              ),
-            }))}
-          />
-        )}
-        <Switch size="sm" checked={audioFollows} onChange={(e) => setAudioFollows(e.currentTarget.checked)} label={t('multiview.audioFollows')} />
-        <DLIconButton
-          label={fullscreen ? t('player.exitFullscreen') : t('player.fullscreen')}
-          icon={fullscreen ? IconMinimize : IconMaximize}
-          variant="subtle"
-          size="sm"
-          onClick={toggleFullscreen}
-        />
-        {typeof toolbarExtra === 'function' ? toolbarExtra(api) : toolbarExtra}
-        <DLButton variant="default" size="sm" keyHint="Esc" onClick={exit}>
-          {t('multiview.exit')}
-        </DLButton>
-      </div>
       {children?.(api)}
+      <div
+        className={classes.bar}
+        data-hidden={!barVisible || undefined}
+        role="toolbar"
+        aria-label={t('player.multiview')}
+        onMouseEnter={() => {
+          setBarHover(true);
+          if (fullscreen) showBar();
+        }}
+        onMouseLeave={() => setBarHover(false)}
+      >
+        <div className={classes.barStart}>
+          <Tooltip label={t('multiview.exitHelp')} withinPortal>
+            <DLButton variant="subtle" size="sm" icon={IconArrowLeft} className={classes.back} onClick={exit}>
+              {exitLabel}
+            </DLButton>
+          </Tooltip>
+          <div className={classes.barDivider} aria-hidden />
+          <div className={classes.wall}>
+            <span className={classes.wallName}>{title ?? t('player.multiview')}</span>
+            <span className={classes.wallStreams}>{t('multiview.streams', { n: inUse, total: budget })}</span>
+          </div>
+        </div>
+        <SegmentedControl
+          size="xs"
+          classNames={{ root: classes.layouts, indicator: classes.layoutIndicator, label: classes.layoutLabel, control: classes.layoutControl }}
+          value={effectiveStyle}
+          onChange={(v) => changeStyle(v as LayoutStyle)}
+          aria-label={t('multiview.layout')}
+          data={LAYOUTS.map((l) => {
+            const Glyph = STYLE_ICON[l];
+            const ok = styles.includes(l);
+            return {
+              value: l,
+              disabled: !ok,
+              label: (
+                <Tooltip label={ok ? t('multiview.layout.key', { name: t(`multiview.layout.${l}` as MessageKey) }) : layoutUnavailable(l, shown.length)} withinPortal>
+                  <span className={classes.layoutInner}>
+                    <Icon icon={Glyph} size={16} />
+                    {t(`multiview.layout.${l}.short` as MessageKey)}
+                  </span>
+                </Tooltip>
+              ),
+            };
+          })}
+        />
+        <div className={classes.barEnd}>
+          <DLButton variant="filled" size="sm" icon={IconPlus} keyHint="N" onClick={() => setDrawer(drawer?.mode === 'add' ? null : { mode: 'add' })}>
+            {t('multiview.addChannels')}
+          </DLButton>
+          <Tooltip label={t('multiview.audioFollows')} withinPortal>
+            <DLButton variant="subtle" size="sm" icon={IconHeadphones} aria-pressed={audioFollows} className={classes.follow} onClick={() => setAudioFollows((v) => !v)}>
+              {t('multiview.followFocus')}
+            </DLButton>
+          </Tooltip>
+          {typeof toolbarExtra === 'function' ? toolbarExtra(api) : toolbarExtra}
+          <DLIconButton
+            label={fullscreen ? t('player.exitFullscreenEsc') : t('player.fullscreen')}
+            icon={fullscreen ? IconMinimize : IconMaximize}
+            variant="subtle"
+            size="sm"
+            onClick={toggleFullscreen}
+          />
+        </div>
+      </div>
+      {fullscreen && fsHint && (
+        <div className={classes.fsHint} role="status">
+          <Icon icon={IconArrowBarToDown} size={16} />
+          {t('multiview.fsHint')}
+          <span className={classes.fsHintKey}>{t('multiview.fsHintEsc')}</span>
+        </div>
+      )}
+      {drawer && (
+        <>
+          <div className={classes.backdrop} onClick={() => setDrawer(null)} aria-hidden />
+          {drawer.mode === 'add' ? (
+            <ChannelDrawer
+              key="add"
+              title={t('multiview.addChannels')}
+              subtitle={t('multiview.addSub')}
+              onScreen={onScreen}
+              used={used}
+              budget={budget}
+              multi={multi}
+              onClose={() => setDrawer(null)}
+            />
+          ) : (
+            <ChannelDrawer
+              key={`replace-${drawer.slot}`}
+              title={t('multiview.replaceTitle', { name: replaceChannel?.name ?? '' })}
+              subtitle={t('multiview.replaceSub', { n: order.indexOf(drawer.slot) + 1 })}
+              onScreen={onScreen}
+              used={used}
+              budget={budget}
+              onPick={(c) => void setTile(drawer.slot, c.id)}
+              onClose={() => setDrawer(null)}
+            />
+          )}
+        </>
+      )}
     </div>
   );
 }

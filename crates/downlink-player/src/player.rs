@@ -253,6 +253,20 @@ pub struct StatsSnapshot {
     pub avsync_ms: Option<f64>,
     /// mpv `file-format`, e.g. "mpegts", "hls".
     pub container: Option<String>,
+    /// Picture size after the video filters (`video-out-params/dw`×`dh`), e.g. "3840x2160" once
+    /// RTX Super Resolution scales it.
+    pub output_resolution: Option<String>,
+    /// Transfer mpv renders to (`video-target-params/gamma`), e.g. "pq", "hlg", "bt.1886".
+    pub display_transfer: Option<String>,
+    /// Peak brightness mpv targets (`video-target-params/max-luma`), in nits.
+    pub display_peak_nits: Option<f64>,
+    /// Codec profiles of the playing tracks (`current-tracks/*/codec-profile`), e.g. "High", "LC".
+    pub video_profile: Option<String>,
+    pub audio_profile: Option<String>,
+    /// Short random id of this playback session, for matching a report to the logs. Not a server id.
+    pub session_tag: Option<String>,
+    /// Seconds since this playback session started.
+    pub session_secs: Option<u64>,
 }
 
 /// Parse `mpv-version` ("mpv v0.42.0-...", "mpv 0.40.0") into (major, minor).
@@ -533,6 +547,9 @@ struct Shared {
     state_since: Instant,
     file_loaded: bool,
     last_stats: Option<Instant>,
+    /// Random tag and start time of the current playback session (stream info footer).
+    session_tag: u32,
+    session_started: Option<Instant>,
     /// No audio output could be opened and mpv was switched to `ao=null`. Per session: the next
     /// `play` (and one in-session retry) tries the real device again, so a transient failure (a
     /// WASAPI endpoint busy or being reset during a zap) never leaves the app silent for good.
@@ -704,6 +721,8 @@ impl Player {
                 state_since: Instant::now(),
                 file_loaded: false,
                 last_stats: None,
+                session_tag: 0,
+                session_started: None,
                 audio_fell_back: false,
                 audio_retry_at: None,
                 audio_retried: false,
@@ -829,6 +848,8 @@ impl Player {
     pub fn play(&self, req: PlayRequest) -> Result<u64, PlayerError> {
         let mut s = self.lock();
         s.session += 1;
+        s.session_tag = session_tag(s.session);
+        s.session_started = Some(Instant::now());
         s.policy = RetryPolicy::new(req.failover_capable);
         s.request = Some(req);
         s.error = None;
@@ -1628,6 +1649,15 @@ fn total_dropped(vo: Option<i64>, decoder: Option<i64>) -> Option<i64> {
     }
 }
 
+/// A random 32-bit tag for a playback session (no RNG dependency: std's randomly keyed hasher).
+fn session_tag(session: u64) -> u32 {
+    use std::hash::{BuildHasher, Hasher};
+    let mut h = std::collections::hash_map::RandomState::new().build_hasher();
+    h.write_u64(session);
+    h.write_i64(unix_ms());
+    (h.finish() & 0xffff_ffff) as u32
+}
+
 fn collect_stats(inner: &Inner, s: &Shared) -> StatsSnapshot {
     let eng = inner.eng();
     let e = &eng;
@@ -1661,7 +1691,12 @@ fn collect_stats(inner: &Inner, s: &Shared) -> StatsSnapshot {
             (Some(w), Some(h)) => Some(format!("{w}x{h}")),
             _ => None,
         },
-        video_codec: s.stats.codec.clone(),
+        // `video-format` is the short codec name ("h264"); `video-codec` is ffmpeg's long description
+        // ("H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10").
+        video_codec: e
+            .get_property("video-format")
+            .filter(|f| !f.is_empty())
+            .or_else(|| s.stats.codec.clone()),
         audio_codec: e.get_property("audio-codec-name"),
         bitrate_kbps: bitrate,
         dropped_frames: total_dropped(
@@ -1700,6 +1735,22 @@ fn collect_stats(inner: &Inner, s: &Shared) -> StatsSnapshot {
         download_kbps: num("cache-speed").map(|b| (b * 8.0 / 1000.0).round() as u32),
         avsync_ms: num("avsync").map(|a| a * 1000.0),
         container: e.get_property("file-format"),
+        output_resolution: match (num("video-out-params/dw"), num("video-out-params/dh")) {
+            (Some(w), Some(h)) if w > 0.0 && h > 0.0 => Some(format!("{w:.0}x{h:.0}")),
+            _ => None,
+        },
+        display_transfer: e
+            .get_property("video-target-params/gamma")
+            .filter(|g| g != "auto"),
+        display_peak_nits: num("video-target-params/max-luma").filter(|n| *n > 0.0),
+        video_profile: e
+            .get_property("current-tracks/video/codec-profile")
+            .filter(|p| !p.is_empty() && p != "unknown"),
+        audio_profile: e
+            .get_property("current-tracks/audio/codec-profile")
+            .filter(|p| !p.is_empty() && p != "unknown"),
+        session_tag: s.session_started.map(|_| format!("{:08x}", s.session_tag)),
+        session_secs: s.session_started.map(|t| t.elapsed().as_secs()),
     }
 }
 

@@ -57,6 +57,7 @@ export function SavedCommandPage({ extraSections = RailExtras }: SavedCommandPag
 
   return (
     <MultiviewScreen
+      title={center.data?.name}
       sideWidth={railOpen ? dl.layout.commandRail : 0}
       bottomInset={showTicker ? TICKER_HEIGHT : 0}
       onManualSet={touch}

@@ -17,7 +17,7 @@ import { useUiStore } from '../../store/ui';
 import { ReleaseNotes } from './ReleaseNotes';
 import { Section } from './Section';
 import { SportsSection } from './SportsSection';
-import { copyDiagnostics } from '../diagnostics/copyDiagnostics';
+import { copyDiagnostics, prefetchDiagnostics } from '../diagnostics/copyDiagnostics';
 import { notifyError } from '../../components/Notify/notify';
 import classes from './Settings.module.css';
 
@@ -653,6 +653,8 @@ function AppearanceSection() {
 }
 
 function AboutSection() {
+  // Ready before the click: see copyDiagnostics.
+  useEffect(() => void prefetchDiagnostics().catch(() => undefined), []);
   const diag = useQuery({ queryKey: ['diagnostics', 'about'], queryFn: () => invoke('get_diagnostics', {}) });
   const { data: settings } = useSettings();
   const qc = useQueryClient();
@@ -687,8 +689,12 @@ function AboutSection() {
         <DLButton
           variant="default"
           onClick={() =>
-            void copyDiagnostics().then((ok) => {
-              setCopied(ok);
+            void copyDiagnostics().then((err) => {
+              if (err) {
+                notifyError(err);
+                return;
+              }
+              setCopied(true);
               setTimeout(() => setCopied(false), 2000);
             })
           }

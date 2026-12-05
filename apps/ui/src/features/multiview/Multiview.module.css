@@ -7,8 +7,12 @@
 
   --mv-pip-width: max(15rem, 25%); /* resolved against the tile's grid cell, i.e. the whole view */
   --mv-pip-inset-x: calc(2 * var(--mantine-spacing-xl)); /* mini player: in from the right edge */
-  --mv-pip-inset-y: calc(3 * var(--mantine-spacing-xl)); /* and up from the bottom, clear of the toolbar */
+  --mv-pip-inset-y: calc(3 * var(--mantine-spacing-xl)); /* and up from the bottom */
+  --mv-bar: 64px; /* windowed: the bar is docked under the wall */
 }
+
+/* Full screen: the wall fills the window and the bar floats over it until the pointer leaves. */
+.root[data-fullscreen] { --mv-bar: 0px; }
 
 .root[data-idle] { cursor: none; }
 
@@ -26,7 +30,7 @@
   position: absolute;
   inset: 0;
   right: var(--mv-side); /* --mv-side: set inline by MultiviewScreen; a command center rail sits there */
-  bottom: var(--mv-bottom); /* --mv-bottom: set inline; the headline ticker sits there */
+  bottom: calc(var(--mv-bottom) + var(--mv-bar)); /* --mv-bottom: set inline (the headline ticker); --mv-bar: the docked bar */
   display: grid;
   gap: 0.25rem; /* theme.other.multiview.tileGap (4 px) */
   padding: 0.25rem;
@@ -64,9 +68,6 @@
 
 /* The active tile carries no ring, border or wash in any state. */
 
-/* Idle: the audio indicator fades so it does not sit on the picture. */
-.root[data-idle] .audio { opacity: 0; }
-
 .glass {
   background: var(--dl-glass-solid);
   border: 1px solid var(--dl-hairline);
@@ -96,31 +97,46 @@
   justify-content: center;
 }
 
-.label {
+.top {
   position: absolute;
-  top: var(--mantine-spacing-sm);
-  left: var(--mantine-spacing-sm);
+  top: 0.625rem;
+  right: 0.625rem;
+  left: 0.625rem;
   display: flex;
-  align-items: center;
-  gap: var(--mantine-spacing-xs);
-  max-width: calc(100% - 96px);
-  padding: 0.25rem var(--mantine-spacing-sm);
-  border-radius: var(--mantine-radius-lg);
-  font-size: var(--mantine-font-size-sm);
+  align-items: flex-start;
+  gap: var(--mantine-spacing-sm);
+}
+
+.spacer { flex: 1; }
+
+/* Label pill, audio badge and actions show on hover, keyboard focus or while the tile's replace drawer is open. */
+.label,
+.audioBadge,
+.actions {
   opacity: 0;
-  pointer-events: none;
   transition: opacity 160ms ease;
 }
 
-/* Label pill and audio badge only show on hover or keyboard focus, like the actions. */
-.tile:hover .label,
-.tile:has(:focus-visible) .label,
-.tile[data-picker] .label,
-.tile:hover .audio,
-.tile:has(:focus-visible) .audio,
-.tile[data-picker] .audio { opacity: 1; }
+.tile:hover :is(.label, .audioBadge, .actions),
+.tile:has(:focus-visible) :is(.label, .audioBadge, .actions),
+.tile[data-picker] :is(.label, .audioBadge, .actions) { opacity: 1; }
 
-.root[data-idle] .tile:not([data-picker]) .label { opacity: 0; }
+.tile:hover .actions,
+.tile:has(:focus-visible) .actions,
+.tile[data-picker] .actions { pointer-events: auto; }
+
+.label {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  min-width: 0;
+  height: 32px;
+  padding: 0 0.625rem 0 var(--mantine-spacing-xs);
+  border-radius: var(--mantine-radius-lg);
+  font-size: var(--mantine-font-size-sm);
+  color: var(--dl-on-video);
+  pointer-events: none;
+}
 
 .labelNumber {
   font-variant-numeric: tabular-nums;
@@ -134,27 +150,42 @@
   font-weight: 600;
 }
 
-.audio {
-  position: absolute;
-  top: var(--mantine-spacing-sm);
-  right: var(--mantine-spacing-sm);
-  display: flex;
-  color: var(--dl-text-dim);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 240ms ease;
-}
-
 .audioBadge {
-  padding: 0.125rem 0.375rem;
-  border-radius: var(--mantine-radius-sm);
-  background: var(--dl-accent-tint);
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  height: 32px;
+  padding: 0 0.625rem;
+  border-radius: var(--mantine-radius-lg);
   color: var(--dl-accent-text);
   font-size: var(--mantine-font-size-xs);
   font-weight: 650;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+  pointer-events: none;
 }
+
+.actions {
+  display: flex;
+  gap: var(--mantine-spacing-xs);
+  pointer-events: none;
+  padding: var(--mantine-spacing-xs);
+  border-radius: 0.625rem;
+  background: var(--dl-tile-btn);
+  border: 1px solid var(--dl-hairline-strong);
+}
+
+.actions button[data-variant='overlay'] {
+  background: transparent;
+  color: var(--dl-on-video);
+}
+.actions button[data-variant='overlay']:hover { background: var(--dl-pressed); }
+.actions button[data-variant='overlay']:active { background: var(--dl-video-btn-pressed); }
+.actions button[data-variant='overlay'][aria-pressed='true'] { background: var(--dl-accent-tint); color: var(--dl-accent-text); }
+.actions .removeAction[data-variant='overlay'] { color: var(--dl-live-text); }
+
+/* The window buttons (Windows, Linux) cover the top-right corner of the top-right tile. */
+.tile[data-under-buttons] .top { top: calc(var(--mv-titlebar) + var(--mantine-spacing-xs)); }
 
 .status {
   position: absolute;
@@ -165,68 +196,50 @@
   color: var(--dl-text-2);
 }
 
-.actions {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  display: flex;
-  gap: var(--mantine-spacing-xs);
-  transform: translate(-50%, -50%);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 160ms ease;
-}
-
-/* Hover, keyboard focus or an open picker shows them; a mouse click leaves no sticky focus. */
-.tile:hover .actions,
-.tile:has(:focus-visible) .actions,
-.tile[data-picker] .actions {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-.root[data-idle] .tile:not([data-picker]) .actions {
-  opacity: 0;
-  pointer-events: none;
-}
-
-/* Solid backing so the buttons read on any picture (the shared overlay variant is too faint here). */
-.actions button[data-variant='overlay'] {
-  background: var(--dl-tile-btn);
-  border: 1px solid var(--dl-hairline-strong);
-}
-.actions button[data-variant='overlay']:hover { background: var(--dl-tile-btn-hover); }
-.actions button[data-variant='overlay']:active { background: var(--dl-tile-btn-pressed); }
-.actions button[data-variant='danger'] { background: var(--dl-tile-btn); }
-
 .programme {
   position: absolute;
   inset: auto 0 0;
-  padding: var(--mantine-spacing-lg) var(--mantine-spacing-sm) var(--mantine-spacing-sm);
+  padding: 1.75rem var(--mantine-spacing-md) 0.625rem;
   background: var(--dl-scrim);
   pointer-events: none;
   transition: opacity 240ms ease;
 }
 
-/* Idle: the programme title and progress fade with the rest of the chrome. */
-.root[data-idle] .tile:not([data-picker]) .programme { opacity: 0; }
+/* Programme strips fade while the chrome is off (idle, or the full-screen bar is hidden); a hovered tile keeps its strip until idle. */
+.root[data-chrome-off] .tile:not(:hover) .programme,
+.root[data-chrome-off][data-idle] .programme { opacity: 0; }
+
+.programmeLine {
+  display: flex;
+  align-items: baseline;
+  gap: var(--mantine-spacing-sm);
+  font-size: var(--mantine-font-size-sm);
+}
 
 .programmeTitle {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-size: var(--mantine-font-size-sm);
+  font-weight: 600;
+  color: var(--dl-on-video);
+}
+
+.programmeLeft {
+  flex: none;
+  margin-left: auto;
+  font-size: var(--mantine-font-size-xs);
+  color: var(--dl-text-dim);
 }
 
 .programmeBar {
   height: 2px;
-  margin-top: 0.25rem;
-  background: var(--dl-hairline-strong);
+  margin-top: 0.375rem;
+  background: var(--dl-progress-track);
 }
 
 .programmeBar > div {
   height: 100%;
-  background: var(--dl-accent-bar);
+  background: var(--dl-accent);
 }
 
 .limit {
@@ -259,45 +272,260 @@
   margin-top: var(--mantine-spacing-xs);
 }
 
-.toolbar {
+/* Control bar: docked under the wall (windowed); over it, on the player scrim, in full screen. */
+.bar {
   position: absolute;
-  bottom: calc(var(--mv-bottom) + var(--mantine-spacing-lg));
-  left: 50%;
-  display: flex;
-  align-items: center;
+  right: var(--mv-side);
+  bottom: var(--mv-bottom);
+  left: 0;
+  z-index: 2;
+  height: 64px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: end;
   gap: var(--mantine-spacing-md);
-  padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
-  border-radius: var(--mantine-radius-xl);
-  box-shadow: var(--mantine-shadow-lg);
-  transform: translateX(-50%);
-  margin-left: calc(var(--mv-side) / -2); /* centred on the grid, not the whole view */
-  transition: opacity 240ms ease;
+  padding: var(--mantine-spacing-lg);
+  background: var(--dl-surface-0);
+  border-top: 1px solid var(--dl-hairline);
+  transition: opacity 200ms var(--dl-ease), transform 200ms var(--dl-ease);
 }
 
-.root[data-idle] .toolbar {
+.root[data-fullscreen] .bar {
+  height: 128px;
+  padding: 0 var(--mantine-spacing-xl) 1.25rem;
+  background: var(--dl-player-scrim);
+  border-top: 0;
+}
+
+.bar[data-hidden] {
   opacity: 0;
+  transform: translateY(12px);
   pointer-events: none;
 }
 
-.picker {
+.barStart {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-md);
+  min-width: 0;
+}
+
+.back { color: var(--dl-text-2); }
+
+.barDivider {
+  flex: none;
+  width: 1px;
+  height: 20px;
+  background: var(--dl-hairline-strong);
+}
+
+.wall {
   display: flex;
   flex-direction: column;
+  min-width: 0;
+}
+
+.wallName {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--mantine-font-size-md);
+  font-weight: 600;
+}
+
+.wallStreams {
+  font-size: var(--mantine-font-size-xs);
+  color: var(--dl-text-dim);
+}
+
+.barEnd {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--mantine-spacing-sm);
+}
+
+.follow[aria-pressed='false'] { color: var(--dl-text-dim); }
+
+/* Layout picker: icon + label segments; unavailable layouts stay visible but disabled. */
+.layouts {
+  padding: 0.1875rem;
+  gap: 0.125rem;
+  background: var(--dl-surface-1);
+  border: 1px solid var(--dl-hairline);
+  border-radius: var(--mantine-radius-lg);
+}
+
+.layoutIndicator {
+  background: var(--dl-border);
+  border-radius: var(--mantine-radius-md);
+  box-shadow: none;
+}
+
+.layoutControl { border: 0 !important; }
+
+.layoutLabel {
+  height: 30px;
+  padding: 0 var(--mantine-spacing-md);
+  display: flex;
+  align-items: center;
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 600;
+  color: var(--dl-text-dim);
+}
+
+.layoutLabel[data-active] { color: var(--dl-text); }
+.layoutLabel[data-disabled] { color: var(--dl-text-disabled); cursor: not-allowed; }
+
+.layoutInner {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+/* Full-screen hint, a few seconds after entering. */
+.fsHint {
+  position: absolute;
+  bottom: calc(var(--mv-bottom) + 1.25rem);
+  left: calc((100% - var(--mv-side)) / 2);
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  height: 36px;
+  padding: 0 0.875rem;
+  border-radius: var(--mantine-radius-lg);
+  background: var(--dl-glass-solid);
+  border: 1px solid var(--dl-hairline-strong);
+  font-size: var(--mantine-font-size-sm);
+  color: var(--dl-text-2);
+  transform: translateX(-50%);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.fsHint svg { color: var(--dl-accent-text); }
+
+.fsHintKey {
+  margin-left: var(--mantine-spacing-xs);
+  font-family: var(--mantine-font-family-monospace);
+  font-size: 0.6875rem;
+  color: var(--dl-text-faint);
+}
+
+/* Channel drawer: right side, over the wall, above the docked bar. */
+.backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background: var(--dl-art-hover);
+}
+
+.drawer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: calc(var(--mv-bottom) + var(--mv-bar));
+  z-index: 4;
+  width: 380px;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--dl-surface-1);
+  border-left: 1px solid var(--dl-hairline);
+  box-shadow: var(--mantine-shadow-lg);
+}
+
+.drawerHead {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  padding: var(--mantine-spacing-lg) var(--mantine-spacing-md) var(--mantine-spacing-md) 1.25rem;
+}
+
+/* Clear of the window buttons over the drawer's top-right corner. */
+.root[data-window-buttons] .drawerHead { padding-top: calc(var(--mv-titlebar) + var(--mantine-spacing-sm)); }
+
+.drawerTitles {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.drawerTitle {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--mantine-font-size-lg);
+  font-weight: 650;
+}
+
+.drawerSub {
+  font-size: var(--mantine-font-size-xs);
+  color: var(--dl-text-dim);
+}
+
+.drawerSearch {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  padding: 0 1.25rem;
+}
+
+.searchInput {
+  height: 36px;
+  min-height: 36px;
+  background: var(--dl-surface-0);
+  border: 1px solid var(--dl-border);
+  font-size: var(--mantine-font-size-md);
+  font-weight: 500;
+}
+
+.searchIcon { color: var(--dl-text-faint); }
+
+.tabs {
+  display: flex;
   gap: var(--mantine-spacing-xs);
 }
 
-.pickerList {
-  max-height: 320px;
+.tab {
+  height: 28px;
+  padding: 0 var(--mantine-spacing-md);
+  border: 0;
+  border-radius: 0.875rem;
+  background: transparent;
+  color: var(--dl-text-dim);
+  font: inherit;
+  font-size: var(--mantine-font-size-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tab:hover { background: var(--dl-hover); }
+.tab:active { background: var(--dl-pressed); }
+.tab:focus-visible { box-shadow: var(--dl-focus-ring); outline: 2px solid transparent; }
+
+.tab[aria-selected='true'] {
+  background: var(--dl-border);
+  color: var(--dl-text);
+}
+
+.drawerList {
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
 }
 
 .pickerRow {
   display: flex;
   align-items: center;
-  gap: var(--mantine-spacing-sm);
+  gap: var(--mantine-spacing-md);
   width: 100%;
-  padding: 0.25rem var(--mantine-spacing-xs);
+  height: 52px;
+  padding: 0 0.625rem;
   border: 0;
-  border-radius: var(--mantine-radius-md);
+  border-radius: var(--mantine-radius-lg);
   background: transparent;
   color: var(--dl-text);
   font: inherit;
@@ -305,27 +533,20 @@
   cursor: pointer;
 }
 
+.pickerRow[data-on] { background: var(--dl-accent-wash); }
 .pickerRow:hover:not(:disabled),
 .pickerRow:focus-visible { background: var(--dl-row-focus); }
-
-.pickerRow:focus-visible { box-shadow: var(--dl-focus-ring); }
-
-.pickerRow:disabled {
-  cursor: default;
-  color: var(--dl-text-faint);
-}
+.pickerRow:active:not(:disabled) { background: var(--dl-surface-3); }
+.pickerRow:focus-visible { box-shadow: var(--dl-focus-ring); outline: 2px solid transparent; }
+.pickerRow:disabled { cursor: default; }
+.pickerRow[data-dim] { opacity: 0.45; }
 
 .pickerNumber {
-  width: 32px;
+  flex: none;
+  width: 28px;
+  font-size: var(--mantine-font-size-sm);
   font-variant-numeric: tabular-nums;
   color: var(--dl-text-dim);
-}
-
-.pickerName {
-  flex: 1;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .pickerText {
@@ -333,6 +554,14 @@
   flex: 1;
   flex-direction: column;
   min-width: 0;
+}
+
+.pickerName {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--mantine-font-size-md);
+  font-weight: 500;
 }
 
 .pickerNow {
@@ -343,10 +572,28 @@
   color: var(--dl-text-dim);
 }
 
-.pickerRow:disabled .pickerNow { color: var(--dl-text-faint); }
+.check {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--dl-border);
+  border-radius: var(--mantine-radius-sm);
+  color: var(--dl-on-accent);
+}
+
+.check[data-checked] {
+  border-color: var(--dl-accent);
+  background: var(--dl-accent);
+}
+
+.check[data-locked] { background: var(--dl-check-locked); }
 
 .pickerHint {
   font-size: var(--mantine-font-size-xs);
+  color: var(--dl-text-faint);
 }
 
 .pickerEmpty {
@@ -356,16 +603,44 @@
   text-align: center;
 }
 
-.pickerFooter {
-  padding-top: var(--mantine-spacing-xs);
+.loadMore {
+  display: flex;
+  justify-content: center;
+  padding: var(--mantine-spacing-sm) 0;
+}
+
+.drawerFoot {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-md);
+  padding: var(--mantine-spacing-md) 1.25rem;
   border-top: 1px solid var(--dl-hairline);
+}
+
+.budget {
+  flex: 1;
+  display: flex;
+  gap: var(--mantine-spacing-xs);
+}
+
+.budgetDot {
+  width: 18px;
+  height: 4px;
+  border-radius: 0.125rem;
+  background: var(--dl-border);
+}
+
+.budgetDot[data-used] { background: var(--dl-accent); }
+
+.budgetText {
   font-size: var(--mantine-font-size-xs);
   color: var(--dl-text-dim);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .actions,
-  .audio,
+  .audioBadge,
   .label,
-  .toolbar { transition: none; }
+  .programme,
+  .bar { transition: none; }
 }

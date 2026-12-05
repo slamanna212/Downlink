@@ -95,19 +95,18 @@ test('multiview, one large and two stacked', async ({ page }) => {
   await expect(page).toHaveURL(/\/multiview/);
   const tiles = page.locator('[role=group][aria-label^="Slot"]');
   await expect(tiles).toHaveCount(1);
-  // Same flow as tests/e2e/multiview.spec.ts: one picker, pick both, then its Add channel button closes it.
-  await page.getByRole('button', { name: 'Add channel' }).click();
+  // Same flow as tests/e2e/multiview.spec.ts: one drawer, pick both, then Done closes it.
+  await page.getByRole('button', { name: /^Add channels/ }).click();
   for (const name of ['Cobalt Sports', 'Summit Music']) {
     await page.getByLabel('Search channels').fill(name);
     await page.waitForTimeout(300);
     await page.getByRole('option', { name: new RegExp(name) }).first().click();
   }
-  await page.getByRole('dialog', { name: /Add channel/ }).waitFor();
-  await page.getByRole('button', { name: /Add channel/ }).click();
+  await page.getByRole('complementary', { name: 'Add channels' }).getByRole('button', { name: 'Done' }).click();
   await expect(tiles).toHaveCount(3);
-  await page.getByRole('radiogroup', { name: 'Layout (L)' }).getByText('One large, others small').click({ force: true });
-  // Wake the toolbar, then rest on its edge so no tile shows its hover controls.
-  const bar = (await page.getByRole('button', { name: /Add channel/ }).boundingBox())!;
+  await page.getByRole('radiogroup', { name: 'Layout (L)' }).getByText('Featured').click({ force: true });
+  // Rest on the bar so no tile shows its hover controls.
+  const bar = (await page.getByRole('button', { name: /^Add channels/ }).boundingBox())!;
   await page.mouse.move(bar.x - 4, bar.y + bar.height / 2 - 20);
   await page.mouse.move(bar.x - 4, bar.y + bar.height / 2);
   await page.waitForTimeout(500); // grid reflow

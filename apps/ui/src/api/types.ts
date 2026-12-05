@@ -364,6 +364,18 @@ export interface SessionStats {
   avsyncMs: number | null;
   /** e.g. "mpegts", "hls". */
   container: string | null;
+  /** Picture size after the video filters (RTX Super Resolution output), e.g. "3840x2160". Missing on older builds. */
+  outputResolution?: string | null;
+  /** Transfer mpv renders to, e.g. "pq", "hlg", "bt.1886". */
+  displayTransfer?: string | null;
+  /** Peak brightness mpv targets, in nits. */
+  displayPeakNits?: number | null;
+  /** Codec profiles of the playing tracks, e.g. "High", "LC". */
+  videoProfile?: string | null;
+  audioProfile?: string | null;
+  /** Short random id of this playback session (not a server id) and its age in seconds. */
+  sessionTag?: string | null;
+  sessionSecs?: number | null;
 }
 
 export interface Counts {

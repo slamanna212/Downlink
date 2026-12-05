@@ -5,11 +5,11 @@ import { useUiStore } from '../../store/ui';
 import { Icon, type IconSize, type TablerIcon } from '../Icon/Icon';
 
 export type DLIconButtonVariant = 'subtle' | 'default' | 'filled' | 'live' | 'danger' | 'overlay';
-/** 32 / 36 / 44 (44 = on video). tv (56) is automatic. */
-export type DLIconButtonSize = 'sm' | 'md' | 'lg';
+/** 28 / 32 / 36 / 44 (44 = on video; 28 = panel heads and grouped tile actions). tv (56) is automatic. */
+export type DLIconButtonSize = 'xs' | 'sm' | 'md' | 'lg';
 
-const SIZE_PX: Record<DLIconButtonSize, number> = { sm: 32, md: 36, lg: 44 };
-const GLYPH: Record<DLIconButtonSize, IconSize> = { sm: 16, md: 16, lg: 20 };
+const SIZE_PX: Record<DLIconButtonSize, number> = { xs: 28, sm: 32, md: 36, lg: 44 };
+const GLYPH: Record<DLIconButtonSize, IconSize> = { xs: 16, sm: 16, md: 16, lg: 20 };
 
 export interface DLIconButtonProps
   extends Omit<ActionIconProps, 'variant' | 'size' | 'loading' | 'color' | 'children'> {

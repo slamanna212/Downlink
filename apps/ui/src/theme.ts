@@ -127,6 +127,7 @@ export const cssVariablesResolver: CSSVariablesResolver = () => ({
     '--dl-accent-tint': 'rgb(157 140 255 / 0.14)',   // accent badges, toggled icon buttons
     '--dl-accent-glow': 'rgb(157 140 255 / 0.24)',   // focus ring halo only
     '--dl-accent-bar': 'rgb(157 140 255 / 0.55)',    // info panel buffer graph bars only
+    '--dl-check-locked': '#5442B8',                  // checked-and-locked checkbox (multiview drawer: the main channel)
     // status
     '--dl-live': '#F2495C',
     '--dl-live-text': '#FF8B97',
@@ -167,6 +168,7 @@ export const cssVariablesResolver: CSSVariablesResolver = () => ({
     '--dl-video-btn': 'rgb(255 255 255 / 0.10)',
     '--dl-video-btn-hover': 'rgb(255 255 255 / 0.16)',
     '--dl-video-btn-pressed': 'rgb(255 255 255 / 0.22)',
+    '--dl-progress-track': 'rgb(255 255 255 / 0.12)', // multiview tile programme progress track
     '--dl-tile-btn': 'rgb(12 14 17 / 0.78)',          // multiview tile actions: solid enough to read on any picture
     '--dl-tile-btn-hover': 'rgb(32 37 43 / 0.9)',
     '--dl-tile-btn-pressed': 'rgb(44 50 58 / 0.92)',

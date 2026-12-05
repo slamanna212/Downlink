@@ -11,7 +11,7 @@ const meta: Meta<typeof DLIconButton> = {
   args: { label: 'Favourite', icon: IconStar, variant: 'subtle', size: 'md' },
   argTypes: {
     variant: { control: 'select', options: ['subtle', 'default', 'filled', 'live', 'danger', 'overlay'] },
-    size: { control: 'select', options: ['sm', 'md', 'lg'] },
+    size: { control: 'select', options: ['xs', 'sm', 'md', 'lg'] },
   },
   parameters: pseudoStates,
 };

@@ -266,6 +266,31 @@ fn h264_aac_decodes_frames_at_fixture_resolution() {
 }
 
 #[test]
+fn stream_info_properties_are_exposed() {
+    // The stream info panel reads these; a renamed property would silently show a dash.
+    let Some(p) = assert_stream("h264_aac_1080p30", "264", 1920, 1080) else {
+        return;
+    };
+    let e = p.engine();
+    let get = |n: &str| e.get_property(n);
+    eprintln!(
+        "out={:?}x{:?} target-gamma={:?} target-max-luma={:?} vprofile={:?} aprofile={:?}",
+        get("video-out-params/dw"),
+        get("video-out-params/dh"),
+        get("video-target-params/gamma"),
+        get("video-target-params/max-luma"),
+        get("current-tracks/video/codec-profile"),
+        get("current-tracks/audio/codec-profile"),
+    );
+    // The panel's codec: the short name, not `video-codec`'s long description.
+    assert_eq!(get("video-format").as_deref(), Some("h264"));
+    assert_eq!(get("video-out-params/dw").as_deref(), Some("1920"));
+    assert_eq!(get("video-out-params/dh").as_deref(), Some("1080"));
+    assert!(get("current-tracks/video/codec-profile").is_some());
+    assert!(get("current-tracks/audio/codec-profile").is_some());
+}
+
+#[test]
 fn hevc_ac3_decodes_frames_at_fixture_resolution() {
     assert_stream("hevc_ac3_1080p30", "hevc", 1920, 1080);
 }
