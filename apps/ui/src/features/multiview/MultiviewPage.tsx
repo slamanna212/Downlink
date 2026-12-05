@@ -23,13 +23,13 @@ import {
   IconX,
 } from '@tabler/icons-react';
 import { inTauri, invoke, listen, toAppError } from '../../api/ipc';
-import { channelQuery, useChannelPages, useHome, useNowNextWindow } from '../../api/queries';
-import type { Channel, MultiviewState, MultiviewTile } from '../../api/types';
+import { channelQuery, useChannelPages, useHome, useNowNextWindow, useSaveCommandCenter } from '../../api/queries';
+import type { Channel, CommandCenterRail, MultiviewState, MultiviewTile } from '../../api/types';
 import { ChannelLogo } from '../../components/ChannelLogo/ChannelLogo';
 import { DLButton } from '../../components/DLButton/DLButton';
 import { DLIconButton } from '../../components/DLIconButton/DLIconButton';
 import { Icon } from '../../components/Icon/Icon';
-import { notifyError } from '../../components/Notify/notify';
+import { notifyError, notifyInfo } from '../../components/Notify/notify';
 import { t, type MessageKey } from '../../lib/i18n';
 import { minutesLeft, progress } from '../../lib/time';
 import { useNowEpoch } from '../../lib/useNow';
@@ -41,7 +41,9 @@ import { dl } from '../../theme';
 import { playChannel } from '../player/actions';
 import { holdFullscreen, isFullscreenKey, releaseFullscreen, setFullscreen, toggleFullscreen } from '../player/fullscreen';
 import { ACTIVE_PHASES, holdSession, releaseSession } from '../player/session';
-import { SaveCenterControls } from '../command/SaveCenterControls';
+import { SaveCenterControls, type SavedRef } from '../command/SaveCenterControls';
+import { wallTiles } from '../command/saved';
+import { useRemoteWall } from '../remote/surface';
 import { defaultStyle, layoutFor, nextStyle, stylesFor, type GridArea, type LayoutStyle } from './layout';
 import classes from './Multiview.module.css';
 
@@ -458,6 +460,16 @@ export interface MultiviewScreenProps {
   onManualSet?: (slot: number, channelId: number) => void;
   /** The user took a tile off screen (remove action, Del, unchecking in the add picker). */
   onManualRemove?: (slot: number, channelId: number) => void;
+  /** Saving the wall from the phone remote: the same choices as the bar's save controls. */
+  remoteSave?: RemoteSave;
+}
+
+export interface RemoteSave {
+  center: SavedRef | null;
+  edited: boolean;
+  keep?: number[];
+  rail?: CommandCenterRail;
+  onSaved: (center: SavedRef, asNew: boolean) => void;
 }
 
 /** Plain multiview: the wall the user builds by hand, which they can save as a command center. */
@@ -473,6 +485,14 @@ export function MultiviewPage() {
       onManualSet={touch}
       onManualRemove={touch}
       onStyleChange={touch}
+      remoteSave={{
+        center: saved,
+        edited,
+        onSaved: (c) => {
+          setSaved(c);
+          setEdited(false);
+        },
+      }}
       toolbarExtra={(api) => (
         <SaveCenterControls
           api={api}
@@ -488,7 +508,7 @@ export function MultiviewPage() {
   );
 }
 
-export function MultiviewScreen({ children, title, sideWidth = 0, bottomInset = 0, toolbarExtra, initialStyle, onStyleChange, onManualSet, onManualRemove }: MultiviewScreenProps) {
+export function MultiviewScreen({ children, title, sideWidth = 0, bottomInset = 0, toolbarExtra, initialStyle, onStyleChange, onManualSet, onManualRemove, remoteSave }: MultiviewScreenProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const player = usePlayerStore((s) => s.player);
@@ -728,6 +748,75 @@ export function MultiviewScreen({ children, title, sideWidth = 0, bottomInset = 
   const float = useMemo(() => floatingTile(spec.areas, shown, tiles), [spec.areas, shown, tiles]);
   useRaiseSurface(float.raise, float.channelId);
   const api: MultiviewApi = { tiles, focused, audible: mv.audible, maxTiles: mv.maxTiles, loaded: mv.loaded, budget, assignTile, remove, listen: listen_, focus, style, setStyle };
+
+  // The phone remote mirrors the wall and runs its actions through the handlers above.
+  const saveCenter = useSaveCommandCenter();
+  useRemoteWall(
+    {
+      tiles: order.flatMap((slot) => tiles.get(slot) ?? []),
+      order,
+      focused,
+      audible: mv.audible,
+      style: effectiveStyle,
+      styles,
+      follows: audioFollows,
+      budget,
+      maxTiles: mv.maxTiles,
+      title: title ?? null,
+      edited: remoteSave?.edited ?? false,
+      saved: remoteSave?.center ?? null,
+    },
+    {
+      exit,
+      run: async (op) => {
+        switch (op.op) {
+          case 'focus':
+            if (tiles.has(op.slot)) focus(op.slot);
+            return;
+          case 'listen':
+            if (tiles.has(op.slot)) listen_(op.slot);
+            return;
+          case 'makeMain':
+            makeMain(op.slot);
+            return;
+          case 'fullScreen':
+            await fullScreen(op.slot);
+            return;
+          case 'remove':
+            if (op.slot !== 0 && tiles.has(op.slot)) removeByUser(op.slot);
+            return;
+          case 'replace':
+            await setTile(op.slot, op.channelId);
+            return;
+          case 'toggle':
+            multi.onToggle({ id: op.channelId } as Channel, op.on);
+            return;
+          case 'style':
+            if (styles.includes(op.style)) changeStyle(op.style);
+            return;
+          case 'follows':
+            setAudioFollows(op.on);
+            return;
+          case 'save': {
+            if (!remoteSave || tiles.size === 0) return;
+            const target = op.name == null && remoteSave.center ? remoteSave.center : null;
+            const name = (op.name ?? remoteSave.center?.name ?? '').trim() || t('command.name.default');
+            const id = await saveCenter.mutateAsync({
+              id: target?.id ?? null,
+              name,
+              layoutStyle: style,
+              audible: mv.audible,
+              rail: remoteSave.rail ?? {},
+              tiles: wallTiles(tiles, remoteSave.keep),
+            });
+            notifyInfo(t('command.saved', { name }));
+            remoteSave.onSaved({ id, name }, target == null);
+            return;
+          }
+        }
+      },
+    },
+  );
 
   // Full-screen bar: shown near the bottom edge, hidden a moment after the pointer leaves it.
   const showBar = useCallback(() => {

@@ -1,0 +1,147 @@
+/* Settings → Remote (DESIGN §7.3). */
+.mono input,
+.mono {
+  font-family: var(--mantine-font-family-monospace);
+}
+
+.card {
+  margin-top: var(--mantine-spacing-lg);
+  display: flex;
+  gap: var(--mantine-spacing-xl);
+  padding: var(--mantine-spacing-lg);
+  border-radius: var(--mantine-radius-xl);
+  background: var(--dl-surface-1);
+  border: 1px solid var(--dl-hairline-strong);
+}
+.qr {
+  width: 200px;
+  height: 200px;
+  flex: none;
+  border-radius: var(--mantine-radius-lg);
+  background: var(--dl-on-video);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.cardText {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-md);
+}
+.cardTitle {
+  font-size: var(--mantine-font-size-lg);
+  font-weight: 650;
+}
+.cardBody {
+  margin-top: 0.25rem;
+  font-size: var(--mantine-font-size-md);
+  line-height: 1.5;
+  color: var(--dl-text-dim);
+  text-wrap: pretty;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+.label {
+  font-size: var(--mantine-font-size-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--dl-text-faint);
+}
+.inline {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+}
+.address {
+  font-family: var(--mantine-font-family-monospace);
+  font-size: var(--mantine-font-size-md);
+  overflow-wrap: anywhere;
+}
+.code {
+  font-family: var(--mantine-font-family-monospace);
+  font-size: 2rem;
+  font-weight: 500;
+  letter-spacing: 0.15em;
+}
+
+.subTitle {
+  margin: var(--mantine-spacing-xl) 0 0.25rem;
+  font-size: var(--mantine-font-size-md);
+  font-weight: 600;
+  color: var(--dl-text-2);
+}
+.note {
+  margin: var(--mantine-spacing-sm) 0;
+  font-size: var(--mantine-font-size-sm);
+  color: var(--dl-text-dim);
+}
+.error {
+  margin: var(--mantine-spacing-sm) 0;
+  padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+  border-radius: var(--mantine-radius-md);
+  background: var(--dl-live-banner);
+  color: var(--dl-live-text);
+  font-size: var(--mantine-font-size-sm);
+}
+
+.device,
+.firewall {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  padding: 0.875rem 0;
+  border-bottom: 1px solid var(--dl-hairline);
+  color: var(--dl-text-2);
+}
+.firewall {
+  margin-top: var(--mantine-spacing-sm);
+  color: var(--dl-warn);
+
+  &[data-ok] {
+    color: var(--dl-ok);
+  }
+}
+.deviceText,
+.firewallText {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+.deviceName {
+  font-size: var(--mantine-font-size-md);
+  font-weight: 600;
+  color: var(--dl-text);
+}
+.deviceMeta {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: var(--mantine-font-size-sm);
+  color: var(--dl-text-dim);
+}
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--dl-ok);
+}
+.command {
+  margin-top: 0.25rem;
+  font-size: var(--mantine-font-size-sm);
+  color: var(--dl-text-dim);
+
+  & code {
+    font-family: var(--mantine-font-family-monospace);
+    color: var(--dl-text-2);
+    user-select: all;
+    overflow-wrap: anywhere;
+  }
+}

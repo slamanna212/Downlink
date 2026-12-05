@@ -8,6 +8,7 @@ import type { Backend, CommandName, Commands, EventName, Events, Unlisten } from
 import {
   Cap,
   type AppError,
+  type RemoteStatus,
   type AppSettings,
   type Channel,
   type PlexStatus,
@@ -224,6 +225,10 @@ export function createMockBackend(): Backend {
   let update: UpdateStatus = { channel: 'stable', current: '0.0.0-mock', available: null, notes: null, lastChecked: null, ready: false };
   let searchIndex: { programme: Programme; channel: Channel; hay: string }[] | null = null;
   let sportsFollow = mockSportsFollow(mode === 'sports');
+  let remote: RemoteStatus = {
+    enabled: false, running: false, port: 47821, error: null, url: null, qrSvg: null, code: null, hostName: 'Living room PC',
+    devices: [{ id: 'a1', name: 'iPhone · Safari', connected: true, createdUtc: nowSec() - 86400 * 3, lastSeenUtc: nowSec() }],
+  };
   const sportsBase = Math.floor(nowSec() / 300) * 300;
   const sportsProgrammes = new Map<string, Programme>();
   // Saved command centers (COMMAND_CENTER §6.1): none by default; `?mock=centers` or `?mock=sports`
@@ -786,6 +791,26 @@ export function createMockBackend(): Backend {
       return null;
     },
     ...feedsMock,
+    remote_status: () => structuredClone(remote),
+    remote_set_enabled: ({ enabled }) => {
+      remote = { ...remote, enabled, running: enabled, url: enabled ? 'http://192.168.1.42:47821' : null, code: enabled ? '4821' : null };
+      return structuredClone(remote);
+    },
+    remote_set_port: ({ port }) => {
+      remote = { ...remote, port, url: remote.running ? `http://192.168.1.42:${port}` : null };
+      return structuredClone(remote);
+    },
+    remote_new_code: () => {
+      remote = { ...remote, code: String(1000 + Math.floor(Math.random() * 9000)) };
+      return structuredClone(remote);
+    },
+    remote_remove_device: ({ id }) => {
+      remote = { ...remote, devices: remote.devices.filter((d) => d.id !== id) };
+      return structuredClone(remote);
+    },
+    remote_firewall_status: () => ({ kind: 'none', state: 'ok', canFix: false, command: null, publicNetwork: false }),
+    remote_fix_firewall: () => ({ kind: 'none', state: 'ok', canFix: false, command: null, publicNetwork: false }),
+    remote_send: () => null,
   };
 
   // `?mock=update`: a newer version is downloaded and waiting (rail dot, Settings → Updates card).

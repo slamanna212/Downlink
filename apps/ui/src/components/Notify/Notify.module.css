@@ -7,4 +7,6 @@
 }
 .description { color: var(--dl-text); font-size: var(--mantine-font-size-md); }
 .icon { background: transparent; color: var(--dl-live-text); }
+/* Confirmations: status green, not the error red. */
+.iconOk { background: transparent; color: var(--dl-ok-text); }
 .closeButton { color: var(--dl-text-dim); }

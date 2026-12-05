@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Modal, NavLink, PasswordInput, SegmentedControl, Select, Slider, Switch, Text } from '@mantine/core';
-import { IconInfoSquareRounded, IconPalette, IconPlayerPlay, IconPlugConnected, IconRefresh, IconServer2, IconStethoscope, IconTrophy } from '@tabler/icons-react';
+import { IconDeviceMobile, IconInfoSquareRounded, IconPalette, IconPlayerPlay, IconPlugConnected, IconRefresh, IconServer2, IconStethoscope, IconTrophy } from '@tabler/icons-react';
 import { invoke, toAppError } from '../../api/ipc';
 import { useMediaServerStatus, useSettings, useSources, useUpdateStatus, useUpdateWaiting } from '../../api/queries';
 import type { AudioOutput, Deinterlace, DensitySetting, HdrOutput, HwdecSetting, PlexPin, Source, UpdateChannel } from '../../api/types';
@@ -17,6 +17,7 @@ import { useUiStore } from '../../store/ui';
 import { ReleaseNotes } from './ReleaseNotes';
 import { Section } from './Section';
 import { SportsSection } from './SportsSection';
+import { RemoteSection } from './RemoteSection';
 import { copyDiagnostics, prefetchDiagnostics } from '../diagnostics/copyDiagnostics';
 import { notifyError } from '../../components/Notify/notify';
 import classes from './Settings.module.css';
@@ -27,6 +28,7 @@ const SECTIONS: { id: string; label: MessageKey; icon: TablerIcon }[] = [
   { id: 'sports', label: 'settings.sports', icon: IconTrophy },
   { id: 'metadata', label: 'settings.metadata', icon: IconInfoSquareRounded },
   { id: 'mediaserver', label: 'settings.mediaServer', icon: IconServer2 },
+  { id: 'remote', label: 'settings.remote', icon: IconDeviceMobile },
   { id: 'appearance', label: 'settings.appearance', icon: IconPalette },
   { id: 'updates', label: 'settings.updates', icon: IconRefresh },
   { id: 'about', label: 'settings.about', icon: IconStethoscope },
@@ -754,6 +756,7 @@ export function SettingsPage() {
           {section === 'sports' && <SportsSection />}
           {section === 'metadata' && <MetadataSection />}
           {section === 'mediaserver' && <MediaServerSection />}
+          {section === 'remote' && <RemoteSection />}
           {section === 'appearance' && <AppearanceSection />}
           {section === 'updates' && <UpdatesSection />}
           {section === 'about' && <AboutSection />}

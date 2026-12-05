@@ -39,7 +39,13 @@ export default defineConfig({
       'zustand/react/shallow',
     ],
   },
-  build: { target: 'es2022', sourcemap: false },
+  // Two pages: the app (index.html) and the phone remote (remote.html, served by the desktop app's
+  // LAN server, see apps/desktop/src/remote). Shared chunks are fine; the phone loads only its own.
+  build: {
+    target: 'es2022',
+    sourcemap: false,
+    rollupOptions: { input: { main: 'index.html', remote: 'remote.html' } },
+  },
   test: {
     environment: 'jsdom',
     globals: true,

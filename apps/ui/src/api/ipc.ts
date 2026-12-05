@@ -58,6 +58,9 @@ import type {
   Feed,
   FeedItem,
   FeedsUpdated,
+  FirewallStatus,
+  RemoteIncoming,
+  RemoteStatus,
 } from './types';
 
 /** Command name -> args/result. Keep in sync with the Rust `#[tauri::command]` set (PLAN §2.5). */
@@ -187,6 +190,18 @@ export interface Commands {
   /** Replace what view `key` watches (polled every few minutes while watched); `[]` stops. */
   feeds_watch: { args: { key: string; feedIds: number[] }; result: null };
   feeds_unwatch: { args: { key: string }; result: null };
+  /** Phone remote (Settings → Remote). Each returns the new status. */
+  remote_status: { args: Record<string, never>; result: RemoteStatus };
+  remote_set_enabled: { args: { enabled: boolean }; result: RemoteStatus };
+  remote_set_port: { args: { port: number }; result: RemoteStatus };
+  remote_new_code: { args: Record<string, never>; result: RemoteStatus };
+  remote_remove_device: { args: { id: string }; result: RemoteStatus };
+  /** Runs system tools; slower than `remote_status`. */
+  remote_firewall_status: { args: Record<string, never>; result: FirewallStatus };
+  /** Shows the system's admin prompt. */
+  remote_fix_firewall: { args: Record<string, never>; result: FirewallStatus };
+  /** The main window answers one phone (`conn`) or tells all of them (`conn` null). */
+  remote_send: { args: { conn: number | null; msg: unknown }; result: null };
 }
 export type CommandName = keyof Commands;
 
@@ -204,6 +219,14 @@ export interface Events {
   'multiview://tile': number;
   /** Watched feeds gained or changed items; refetch `feed_items`. */
   'feeds://updated': FeedsUpdated;
+  /** Phone remote: a message from a phone. */
+  'remote://in': RemoteIncoming;
+  /** Phone remote: connected phones. */
+  'remote://clients': { count: number };
+  /** Phone remote: pairing, devices or the server changed; refetch `remote_status`. */
+  'remote://status': null;
+  /** Phone remote: a phone just paired. */
+  'remote://paired': { name: string };
 }
 export type EventName = keyof Events;
 

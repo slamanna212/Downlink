@@ -14,7 +14,9 @@ change invalidates the plan, update the plan in the same PR.
 ## Hard rules
 
 1. `downlink-core` never depends on Tauri, wry, React or mpv.
-2. The UI never talks HTTP. Every call is a Tauri command returning a typed DTO.
+2. The UI never talks HTTP. Every call is a Tauri command returning a typed DTO. One exception: the phone
+   remote page (`apps/ui/remote.html`, `src/remote/`) talks only to Downlink's own LAN server
+   (`apps/desktop/src/remote`) over its WebSocket, never to a provider (docs/REMOTE.md).
 3. `downlink-player` owns every mpv option string (PLAN §4.3). No mpv options in JS or in core.
 4. Nothing requests a stream endpoint except an actual play: `/proxy/ts/stream/`, `/proxy/hls/`,
    `/proxy/vod/`, catch-up session URLs, Xtream `/live/` `/movie/` `/series/` `/timeshift/`.

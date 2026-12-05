@@ -392,3 +392,34 @@ cratered, banded planet tracks a satellite across the night sky, and the orbit f
 - Timing: on screen at least 1.2 s, "Ready" holds 600 ms, then the 240 ms route fade. On failure the form
   returns with every field filled in and the error shown. On the first source the rail and status banner stay
   hidden (`ui.firstSync`).
+
+## 13. Phone remote (docs/REMOTE.md)
+
+Settings → Remote turns on a LAN server and shows how to pair: a QR code of the address, the address
+with a copy button, and a 4-digit code with "New code". Under it, the firewall row (status, and an
+"Allow through firewall" button that asks the OS for permission) and the list of paired phones
+(name, "Connected now" or last used, Remove).
+
+The phone page (`remote.html`) is its own small app on the same theme and tokens, built for one hand:
+
+- **Pairing:** logo, address, the 4-digit code in boxes and a 3×4 keypad. Wrong codes say so; too many
+  wrong tries lock that phone out for a minute.
+- **Header:** computer name, "Connected · {view}" with a green dot (amber while reconnecting), and
+  Disconnect. Below it, a segmented control (Player · Multiview · Command center) that follows what the
+  computer shows; tapping a segment only changes what the phone shows.
+- **Player:** programme art card with a state pill, badges, title, episode and next line, the timeline
+  (tap to seek when seekable), a five-slot transport (start over, −10, play/pause in Iris, +10, LIVE),
+  CH and volume rockers around Guide and Channel number, rows for subtitles, audio and stream, and
+  action tiles (Info, Multiview, Streams on live channels, Full screen). Controls appear only when they work on
+  screen too.
+- **Multiview / Command center:** a map of the wall in its real layout (tap to focus), the focused tile
+  card (Listen, Make main, Replace, Full screen, Remove), layout segments, switches (audio follows focus,
+  rail, headlines ticker), Add channels, Save, Exit. Command centers are chips; saved centers list their
+  channels that aren't on screen.
+- **Sheets** slide up from the bottom: audio, subtitles, streams, stream info (same model as the on-screen
+  panel, with a "Show on screen" switch), channel number keypad, guide (Live / VOD / DVR), channel picker,
+  and the name prompt for saving a center.
+
+Nothing done from the phone wakes the on-screen controls: a phone pause doesn't show the player bar,
+zaps and channel numbers skip the on-screen zap list and number entry, and a player opened from the
+phone starts with its controls hidden. Touch targets are at least 44 px; transport 52–68 px.

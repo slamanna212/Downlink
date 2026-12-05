@@ -56,6 +56,7 @@ import { holdSession, releaseSession } from './session';
 import { holdFullscreen, isFullscreenKey, releaseFullscreen, toggleFullscreen } from './fullscreen';
 import { setMiniPlayer } from './mini';
 import { originLabel } from './origin';
+import { markQuietPause, useRemotePlayerSurface, useRemoteStore } from '../remote/surface';
 import classes from './Player.module.css';
 
 /** Zapping: the play goes out once the key has been quiet this long. */
@@ -225,7 +226,21 @@ export function PlayerPage() {
   const [resumeDismissed, setResumeDismissed] = useState<string | null>(null);
   const entryRequest = useRef(0);
   const entryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const idle = useIdle(dl.controlsIdleMs, { events: ['mousemove', 'keydown', 'touchstart', 'click'], initialState: false });
+  // Opened from the phone remote: start with the controls hidden (they show on the first local input).
+  const [quietStart] = useState(() => useRemoteStore.getState().quietEntry);
+  useEffect(() => {
+    if (quietStart) useRemoteStore.setState({ quietEntry: false });
+  }, [quietStart]);
+  const idle = useIdle(dl.controlsIdleMs, { events: ['mousemove', 'keydown', 'touchstart', 'click'], initialState: quietStart });
+  // A pause from the phone remote does not bring the controls up; touching the computer does.
+  const quietPause = useRemoteStore((s) => s.quietPause);
+  useEffect(() => {
+    if (!quietPause) return;
+    const clear = () => markQuietPause(false);
+    const events = ['mousemove', 'keydown', 'touchstart', 'click'] as const;
+    events.forEach((e) => window.addEventListener(e, clear, { passive: true }));
+    return () => events.forEach((e) => window.removeEventListener(e, clear));
+  }, [quietPause]);
   const lastAppPath = useUiStore((s) => s.lastAppPath);
   const hasHistory = ((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0;
   // Channel-change overlay: shown while zapping or typing a number, hidden after a quiet spell.
@@ -278,7 +293,7 @@ export function PlayerPage() {
 
   const failed = player.state === 'Failed';
   const paused = player.state === 'Paused';
-  const barHidden = idle && !paused && !failed && !infoOpen && menu === null;
+  const barHidden = idle && (!paused || quietPause) && !failed && !infoOpen && menu === null;
   const audioTracks = player.tracks.filter((x) => x.kind === 'audio');
   const subTracks = player.tracks.filter((x) => x.kind === 'sub');
   const hasAudioMenu = audioTracks.length > 0;
@@ -497,6 +512,11 @@ export function PlayerPage() {
   const source = sources.data?.find((s) => s.id === channel?.sourceId);
   const sourceName = source?.name ?? '–';
   const canSwitchStream = live && player.state !== 'Idle' && !!channel && !!source && decodeCaps(source.caps).streamSwitch && !streamDenied;
+  // The phone remote mirrors these controls and runs its seeks through the same pending-seek logic.
+  useRemotePlayerSurface(
+    { infoOpen, canRestart, canSkip, showGoLive, behindLive: behindNow ? behindLive : 0, canSwitchStream, sourceName, pendingUtc },
+    { seekBy, seekTo: (utc) => seekTo(utc), goLive, setInfo: setInfoOpen },
+  );
   const shownProg = catchup ? player.programme : prog;
   const position = player.position ?? 0;
   const duration = player.duration ?? 0;

@@ -17,6 +17,6 @@ export function notifyInfo(message: string): void {
     message,
     icon: <IconCircleCheck size={20} aria-hidden />,
     withCloseButton: true,
-    classNames: { root: classes.root, description: classes.description, icon: classes.icon, closeButton: classes.closeButton },
+    classNames: { root: classes.root, description: classes.description, icon: classes.iconOk, closeButton: classes.closeButton },
   });
 }

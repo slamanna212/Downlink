@@ -1,0 +1,38 @@
+/* Phone remote page: an opaque, fixed app (the desktop shell's global.css is not loaded here).
+   Fonts are bundled, as in the desktop app. */
+@import '@fontsource/hanken-grotesk/400.css';
+@import '@fontsource/hanken-grotesk/500.css';
+@import '@fontsource/hanken-grotesk/600.css';
+@import '@fontsource/hanken-grotesk/700.css';
+@import '@fontsource/geist-mono/400.css';
+@import '@fontsource/geist-mono/500.css';
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--dl-surface-0);
+  color: var(--dl-text);
+  font-family: var(--mantine-font-family);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#root {
+  height: 100%;
+  /* Follows the mobile browser's toolbars as they show and hide. */
+  height: 100dvh;
+}
+
+/* 16 px inputs: iOS Safari zooms the page when a smaller field gets focus. */
+input,
+textarea {
+  font-size: 1rem;
+}
+
+button {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}

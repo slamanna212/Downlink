@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Tooltip } from '@mantine/core';
 import { IconCheck, IconCopy, IconMovie, IconServer2, IconSparkles, IconVolume, IconWifi, IconX } from '@tabler/icons-react';
-import { invoke, listen } from '../../api/ipc';
+import { listen } from '../../api/ipc';
 import type { Channel, PlayerState, SessionStats } from '../../api/types';
 import { DLButton } from '../../components/DLButton/DLButton';
 import { DLIconButton } from '../../components/DLIconButton/DLIconButton';
@@ -10,6 +10,7 @@ import { notifyError } from '../../components/Notify/notify';
 import { t } from '../../lib/i18n';
 import { copyDiagnostics, prefetchDiagnostics } from '../diagnostics/copyDiagnostics';
 import { streamInfoModel, type StreamInfoModel } from './streamInfo';
+import { acquireStats, releaseStats } from './statsGate';
 import classes from './StreamInfo.module.css';
 
 const BUFFER_SLOTS = 30;
@@ -38,11 +39,11 @@ function useSessionStats(): { stats: SessionStats | null; bufferHistory: number[
       if (dropped != null) setDrops((d) => [...d, dropped].slice(-(DROP_WINDOW + 1)));
     };
     void listen('session://stats', onStats).then((u) => (cancelled ? u() : (off = u)));
-    void invoke('set_stats_enabled', { enabled: true }).catch(() => undefined);
+    acquireStats();
     return () => {
       cancelled = true;
       off?.();
-      void invoke('set_stats_enabled', { enabled: false }).catch(() => undefined);
+      releaseStats();
     };
   }, []);
   // A new session resets the counter; only growth counts.
