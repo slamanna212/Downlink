@@ -9,7 +9,7 @@ import { Icon } from '../components/Icon/Icon';
 import { t } from '../lib/i18n';
 import { appendDigit, NUMBER_ENTRY_TIMEOUT_MS } from '../lib/numberEntry';
 import { streamDetails, trackLabel } from '../features/player/PlayerMenus';
-import { streamInfoModel, type StreamInfoModel } from '../features/player/streamInfo';
+import { streamInfoModel, type StreamInfoModel } from '../features/player/streamInfoModel';
 import { act, send, showToast } from './connection';
 import type { RemoteSnapshot } from './protocol';
 import { Keypad, PickRow, Sheet, SwitchRow, useSheet } from './ui';

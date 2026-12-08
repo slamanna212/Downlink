@@ -9,7 +9,7 @@ import { Icon } from '../../components/Icon/Icon';
 import { notifyError } from '../../components/Notify/notify';
 import { t } from '../../lib/i18n';
 import { copyDiagnostics, prefetchDiagnostics } from '../diagnostics/copyDiagnostics';
-import { streamInfoModel, type StreamInfoModel } from './streamInfo';
+import { streamInfoModel, type StreamInfoModel } from './streamInfoModel';
 import { acquireStats, releaseStats } from './statsGate';
 import classes from './StreamInfo.module.css';
 

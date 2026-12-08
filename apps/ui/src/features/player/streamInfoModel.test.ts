@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PlayerState, SessionStats } from '../../api/types';
-import { displayLabel, rtxInUse, streamInfoModel } from './streamInfo';
+import { displayLabel, rtxInUse, streamInfoModel } from './streamInfoModel';
 
 const stats = {
   resolution: '1920x1080', videoCodec: 'h264', audioCodec: 'aac', bitrateKbps: 8400, droppedFrames: 0, bufferSecs: 10, deinterlace: 'no',
