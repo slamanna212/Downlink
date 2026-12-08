@@ -188,7 +188,7 @@ export function PlayerView({ snap }: { snap: RemoteSnapshot }) {
   return (
     <>
       <div className={classes.hero}>
-        <ProgrammeArt programmeId={prog?.id} channelId={p.channelId} className={classes.heroArt} fit="backdrop" />
+        <ProgrammeArt programmeId={prog?.id} channelId={p.channelId} className={classes.heroArt} fit="cover" />
         <div className={classes.heroScrim} />
         <div className={classes.statePill} role="status">
           <Icon icon={st.icon} filled={st.icon === IconPlayerPlayFilled || st.icon === IconPlayerPauseFilled} size={14} />
