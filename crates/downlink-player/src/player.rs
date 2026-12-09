@@ -283,7 +283,7 @@ fn log_mpv_version(engine: &Engine, source: &LoadSource) {
     tracing::info!(%version, source = ?source, "mpv engine version");
     if parse_mpv_version(&version).is_some_and(|v| v < (0, 42)) {
         tracing::warn!(
-            "mpv {version} is older than the supported 0.42; HDR/colour behaviour may differ"
+            "mpv {version} is older than the supported 0.42; HDR/color behavior may differ"
         );
     }
 }

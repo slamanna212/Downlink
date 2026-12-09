@@ -164,8 +164,11 @@ pub async fn rebuild(
         let q = chunk.join(" OR ");
         let rows: Vec<(i64, ProgrammeRowSql)> = sqlx::query_as::<_, ProgrammeRowSql>(
             "SELECT p.rowid AS rowid, p.channel_id, p.start_utc, p.end_utc, p.ext_id, p.title,
-                    p.subtitle, p.description, p.season, p.episode, p.flags, p.icon
+                    p.subtitle, p.description, p.season, p.episode, p.flags, p.icon,
+                    pm.categories AS categories
              FROM programme_fts CROSS JOIN programme p ON p.rowid = programme_fts.rowid
+             LEFT JOIN programme_meta pm ON pm.channel_id = p.channel_id
+                  AND pm.start_utc = p.start_utc AND pm.end_utc = p.end_utc
              WHERE programme_fts MATCH ?1 AND p.end_utc > ?2 AND p.start_utc < ?3",
         )
         .bind(&q)
@@ -275,6 +278,7 @@ struct ProgrammeRowSql {
     episode: Option<i64>,
     flags: i64,
     icon: Option<String>,
+    categories: Option<String>,
 }
 
 impl From<ProgrammeRowSql> for ProgrammeRow {
@@ -291,6 +295,8 @@ impl From<ProgrammeRowSql> for ProgrammeRow {
             episode: r.episode,
             flags: r.flags,
             icon: r.icon,
+            categories: r.categories,
+            ..Default::default()
         }
     }
 }
@@ -325,13 +331,14 @@ fn score_all(
         let Some(ch) = by_id.get(&p.channel_id) else {
             continue; // hidden by the catalog filter
         };
+        let categories = crate::store::split_categories(p.categories.as_deref());
         let cand = Candidate {
             title: p.title.as_deref().unwrap_or(""),
             subtitle: p.subtitle.as_deref(),
             description: p.description.as_deref(),
             channel_name: &ch.name,
             group_name: group_of(ch),
-            categories: &[],
+            categories: &categories,
             flags: p.flags,
         };
         for m in matcher::match_programme(cat, follow, &cand, trusted.contains(&ch.source_id)) {

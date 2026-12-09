@@ -9,6 +9,7 @@ import { DLButton } from '../../components/DLButton/DLButton';
 import { notifyError } from '../../components/Notify/notify';
 import { t } from '../../lib/i18n';
 import { useNowEpoch } from '../../lib/useNow';
+import { useGuidePrefs } from '../../lib/guidePrefs';
 import { useDetailStore } from '../../store/detail';
 import { useInfoStore, type InfoSubject } from '../../store/info';
 import { blockState } from '../guide/guideModel';
@@ -33,6 +34,10 @@ function baseOf(s: InfoSubject, channel: Channel | undefined): InfoBase {
       isLive: p.isLive,
       isPremiere: p.isPremiere,
       isFinale: p.isFinale,
+      isRepeat: p.isRepeat,
+      isLastChance: p.isLastChance,
+      rating: p.rating,
+      genre: p.genre,
     };
   }
   const r = s.recording;
@@ -129,6 +134,7 @@ export function InfoModal() {
   const subject = useInfoStore((s) => s.subject);
   const close = useInfoStore((s) => s.close);
   const now = useNowEpoch(30_000);
+  const prefs = useGuidePrefs();
   const channelId = subject?.kind === 'programme' ? subject.programme.channelId : subject?.recording.channelId ?? null;
   const fetched = useChannel(subject?.kind === 'programme' && subject.channel ? null : channelId);
   const channel = (subject?.kind === 'programme' ? subject.channel : undefined) ?? fetched.data ?? undefined;
@@ -173,6 +179,7 @@ export function InfoModal() {
           recording={recording}
           now={now}
           onOpenLink={(url) => void invoke('open_external_link', { url }).catch(notifyError)}
+          prefs={prefs}
           actions={
             subject.kind === 'programme' && timeState ? (
               <ProgrammeActions p={subject.programme} channel={channel} state={timeState} onDone={close} />

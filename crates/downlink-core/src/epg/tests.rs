@@ -50,6 +50,7 @@ fn p(cid: i64, s: i64, e: i64, t: &str) -> ProgrammeRow {
         episode: None,
         flags: 0,
         icon: None,
+        ..Default::default()
     }
 }
 

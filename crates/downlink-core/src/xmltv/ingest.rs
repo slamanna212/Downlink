@@ -13,7 +13,7 @@ use tokio::sync::mpsc;
 use super::matching::{ChanInfo, Method, match_channels};
 use super::{MAX_CHANNELS, XmltvChannel, parse_channels, try_parse_programmes};
 use crate::error::{AppError, Result};
-use crate::source::TimeWindow;
+use crate::source::{TimeWindow, flags};
 use crate::store::{ProgrammeRow, Store};
 use crate::util::import_limit;
 
@@ -298,6 +298,7 @@ pub async fn ingest_with_progress(
                 .filter_map(|part| part.as_ref())
                 .map(String::len)
                 .sum::<usize>();
+            let categories = crate::store::join_categories(&p.categories);
             let mut any_in = false;
             for id in ids {
                 // `tvg-shift`: this channel's guide runs that many seconds off the feed's clock.
@@ -337,8 +338,11 @@ pub async fn ingest_with_progress(
                     description: p.description.clone(),
                     season: p.season,
                     episode: p.episode,
-                    flags: p.flags,
+                    flags: p.flags & !flags::META,
                     icon: p.icon.clone(),
+                    categories: categories.clone(),
+                    rating: p.rating.clone(),
+                    meta_flags: Some(p.flags & flags::META),
                 });
                 if batch.len() >= BATCH || batch_bytes >= MAX_BATCH_TEXT_BYTES {
                     seen.clear();
@@ -389,4 +393,109 @@ pub async fn ingest_with_progress(
         truncated: stats.truncated,
         matches: summary,
     })
+}
+
+/// What a [`ingest_meta_by_number`] run did.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct MetaReport {
+    /// Programmes in the feed.
+    pub parsed: u64,
+    /// Rows with metadata written (or confirmed unchanged) for a channel.
+    pub rows: usize,
+    /// Programmes whose channel id matched no channel number.
+    pub unmatched: u64,
+    pub truncated: bool,
+}
+
+/// Most metadata rows taken from one feed.
+const MAX_META_ROWS: usize = 4_000_000;
+
+/// Store guide metadata (categories, rating, repeat / last-chance) from an XMLTV file whose
+/// channel ids are **channel numbers** (Dispatcharr's `/output/epg`), into `programme_meta` for
+/// `source_id`'s channels. Programmes are not touched: the windowed guide stays the authority
+/// on titles and times, and reads join the metadata on the programme key and end time.
+/// Programmes that ended before `keep_from` are skipped.
+pub async fn ingest_meta_by_number(
+    store: &Store,
+    source_id: i64,
+    path: PathBuf,
+    default_tz: Tz,
+    keep_from: i64,
+) -> Result<MetaReport> {
+    let numbered: Vec<(i64, Option<String>)> = sqlx::query_as(
+        "SELECT id, number_text FROM channel WHERE source_id = ? AND number_text IS NOT NULL",
+    )
+    .bind(source_id)
+    .fetch_all(store.pool())
+    .await?;
+    let mut by_number: HashMap<String, Vec<i64>> = HashMap::new();
+    for (id, n) in numbered {
+        if let Some(n) = n {
+            by_number.entry(n).or_default().push(id);
+        }
+    }
+    if by_number.is_empty() {
+        return Ok(MetaReport::default());
+    }
+    let (rows, report) = tokio::task::spawn_blocking(move || -> Result<_> {
+        let mut rows: Vec<crate::store::ProgrammeMetaRow> = Vec::new();
+        let mut report = MetaReport::default();
+        let stats = try_parse_programmes(&path, default_tz, |p| {
+            let Some(ids) = number_key(&p.channel).and_then(|k| by_number.get(&k)) else {
+                report.unmatched += 1;
+                return Ok(());
+            };
+            if p.end_utc < keep_from || rows.len() >= MAX_META_ROWS {
+                return Ok(());
+            }
+            let categories = crate::store::join_categories(&p.categories);
+            for id in ids {
+                let m = crate::store::ProgrammeMetaRow {
+                    channel_id: *id,
+                    start_utc: p.start_utc,
+                    end_utc: p.end_utc,
+                    categories: categories.clone(),
+                    rating: p.rating.clone(),
+                    flags: p.flags & flags::META,
+                };
+                if !m.is_empty() {
+                    rows.push(m);
+                }
+            }
+            Ok(())
+        })?;
+        report.parsed = stats.programmes;
+        report.truncated = stats.truncated;
+        Ok((rows, report))
+    })
+    .await
+    .map_err(|_| AppError::local("Reading the guide was interrupted."))??;
+    store.upsert_programme_meta(&rows).await?;
+    Ok(MetaReport {
+        rows: rows.len(),
+        ..report
+    })
+}
+
+/// A channel id as the `number_text` form of a channel number ("5", "5.1"), or `None` when it
+/// is not a number.
+fn number_key(id: &str) -> Option<String> {
+    let n: f64 = id.trim().parse().ok().filter(|n: &f64| n.is_finite())?;
+    let s = format!("{n:.4}");
+    Some(s.trim_end_matches('0').trim_end_matches('.').to_owned())
+}
+
+#[cfg(test)]
+mod meta_tests {
+    use super::number_key;
+
+    #[test]
+    fn number_keys_match_number_text() {
+        assert_eq!(number_key("561").as_deref(), Some("561"));
+        assert_eq!(number_key(" 5.5 ").as_deref(), Some("5.5"));
+        assert_eq!(number_key("76.20").as_deref(), Some("76.2"));
+        assert_eq!(number_key("10.0").as_deref(), Some("10"));
+        assert_eq!(number_key("AMC.us"), None);
+        assert_eq!(number_key("NaN"), None);
+    }
 }

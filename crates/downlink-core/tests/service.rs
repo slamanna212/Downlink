@@ -999,6 +999,7 @@ async fn home_and_search_carry_full_channel_dtos_in_the_ui_shapes() {
         episode: None,
         flags: 0,
         icon: None,
+        ..Default::default()
     };
     let past = now - 7200;
     e.svc

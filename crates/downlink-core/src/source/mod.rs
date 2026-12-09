@@ -206,6 +206,13 @@ pub mod flags {
     pub const LIVE: i64 = 1 << 1;
     pub const PREMIERE: i64 = 1 << 2;
     pub const FINALE: i64 = 1 << 3;
+    /// XMLTV `<previously-shown>` / Dispatcharr `is_previously_shown`. Stored raw; a programme
+    /// that is also NEW or PREMIERE is not shown as a repeat.
+    pub const REPEAT: i64 = 1 << 4;
+    /// XMLTV `<last-chance>`: the last airing.
+    pub const LAST_CHANCE: i64 = 1 << 5;
+    /// The bits kept in `programme_meta` rather than `programme.flags`.
+    pub const META: i64 = REPEAT | LAST_CHANCE;
 }
 
 /// A guide entry. Times are UTC seconds. Ids are strings (dummy EPG ids are synthetic).
@@ -382,6 +389,16 @@ pub trait Source: Send + Sync {
     /// A whole-guide file to ingest (XMLTV), for sources without a windowed guide API. `prev` are
     /// the validators from the last download, so an unchanged feed is not downloaded again.
     async fn guide_feed(
+        &self,
+        _prev: Option<&crate::m3u::load::Validators>,
+    ) -> Result<Option<GuideFeed>> {
+        Ok(None)
+    }
+    /// A whole-guide XMLTV file read **only** for metadata the windowed guide lacks (categories,
+    /// rating, repeat / last-chance), joined onto channels by channel number. Dispatcharr's grid
+    /// omits these; its `/output/epg` has them. `Ok(None)` when the source has no such file.
+    /// A data call, never a stream endpoint.
+    async fn guide_meta_feed(
         &self,
         _prev: Option<&crate::m3u::load::Validators>,
     ) -> Result<Option<GuideFeed>> {

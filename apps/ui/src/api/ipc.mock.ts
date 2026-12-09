@@ -17,6 +17,8 @@ import {
   type NowNext,
   type PlayerState,
   type Programme,
+  type Genre,
+  type GuideSettings,
   type Source,
   type Transition,
   type MultiviewState,
@@ -112,6 +114,31 @@ const GUIDE_ANCHOR_DAYS = 5;
 
 const scheduleCache = new Map<number, Programme[]>();
 
+/** Synthetic guide categories with the bucket core would choose for them (all buckets on). */
+const CATS: { categories: string[]; genre: Genre | null }[] = [
+  { categories: ['Series', 'Sports event', 'Basketball'], genre: 'sports' },
+  { categories: ['Series', 'Sitcom', 'Comedy'], genre: 'comedy' },
+  { categories: ['Series', 'Children', 'Animated'], genre: 'kids' },
+  { categories: ['Newsmagazine'], genre: 'news' },
+  { categories: ['Documentary', 'Nature'], genre: 'documentary' },
+  { categories: ['Series', 'Reality', 'Cooking'], genre: 'reality' },
+  { categories: ['Series', 'Crime drama'], genre: 'drama' },
+  { categories: ['Series', 'Science fiction'], genre: 'scifi' },
+  { categories: ['Music', 'Concert'], genre: 'music' },
+  { categories: ['Educational', 'Science'], genre: 'educational' },
+  { categories: ['Feature Film'], genre: 'movie' },
+  { categories: ['Series', 'Episode'], genre: null },
+];
+const MOCK_DEFAULT_GENRES = new Set<Genre>(['sports', 'movie', 'kids', 'news']);
+/** The mock's copy of `settings.guide`, so genre toggles re-colour the synthetic guide as core would. */
+let mockGuide: GuideSettings | undefined;
+const mockGenreOn = (g: Genre) => mockGuide?.genres?.[g]?.enabled ?? MOCK_DEFAULT_GENRES.has(g);
+/** The mock's sets each name one bucket; core would fall through to another when it is off. */
+function mockGenre(p: Programme): Genre | null {
+  const g = CATS.find((c) => c.categories === p.categories)?.genre ?? null;
+  return g && mockGenreOn(g) ? g : null;
+}
+
 /** Full synthetic schedule for a channel (anchor .. anchor+14d), built once per channel. */
 const EP_TITLES = ['The Lantern Keeper', 'Low Tide', 'A Map of Small Things', 'Signal and Noise', 'The Long Way Round', 'Paper Boats', 'Second Light', 'What the River Kept'];
 
@@ -129,9 +156,11 @@ function fullSchedule(channelId: number): Programme[] {
         id: `${channelId}:${t}`, channelId, startUtc: t, endUtc: t + dur, title: TITLES[(channelId + i) % TITLES.length] ?? 'Programme',
         // Every other slot is an episode of a series, so S/E, episode titles and flags show up in the UI.
         subtitle: i % 2 === 0 ? EP_TITLES[(channelId + i) % EP_TITLES.length] ?? null : null,
-        description: 'Synthetic programme description. Headlines, features and a closing segment, generated for the mock backend.',
+        description: 'Synthetic program description. Headlines, features and a closing segment, generated for the mock backend.',
         season: i % 2 === 0 ? 1 + ((channelId + i) % 4) : null, episode: i % 2 === 0 ? 1 + (i % 12) : null,
-        isNew: i % 7 === 0, isLive: channelId % 6 === 2 && i % 2 === 1, isPremiere: i % 23 === 0, isFinale: i % 29 === 0, isScheduled: false,
+        isNew: i % 7 === 0, isLive: channelId % 6 === 2 && i % 2 === 1, isPremiere: i % 23 === 0, isFinale: i % 29 === 0,
+        isRepeat: i % 7 !== 0 && i % 3 === 1, isLastChance: i % 31 === 0, rating: i % 4 === 0 ? 'TV-PG' : i % 4 === 1 ? 'TV-14' : null,
+        categories: CATS[(channelId * 3 + i) % CATS.length]?.categories, genre: null, isScheduled: false,
       });
       t += dur;
     }
@@ -152,7 +181,8 @@ export function genProgrammes(channelId: number, start: number, end: number, sch
   }
   const out: Programme[] = [];
   for (let i = lo; i < all.length && (all[i]?.startUtc ?? 0) < end; i++) {
-    const p = all[i]!;
+    const p = { ...all[i]! };
+    p.genre = mockGenre(p);
     out.push(scheduled.has(p.id) ? { ...p, isScheduled: true } : p);
   }
   return out;
@@ -570,8 +600,10 @@ export function createMockBackend(): Backend {
       return null;
     },
     get_settings: () => settings,
+    guide_has_categories: () => true,
     set_settings: ({ patch }) => {
       settings = { ...settings, ...patch };
+      mockGuide = settings.guide;
       return settings;
     },
     set_video_bounds: () => null,

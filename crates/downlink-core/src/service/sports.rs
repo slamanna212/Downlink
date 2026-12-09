@@ -137,7 +137,7 @@ impl Service {
         let progs = store::programmes_for(&self.store, &keys).await?;
         let mut programme_dtos: Vec<ProgrammeDto> =
             progs.values().map(ProgrammeDto::from).collect();
-        self.mark_scheduled(&mut programme_dtos).await?;
+        self.decorate_programmes(&mut programme_dtos).await?;
         let programme_dtos: HashMap<(i64, i64), ProgrammeDto> = programme_dtos
             .into_iter()
             .map(|p| ((p.channel_id, p.start_utc), p))

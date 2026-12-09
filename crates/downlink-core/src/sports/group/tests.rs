@@ -37,6 +37,11 @@ fn programme(channel_id: i64, start: i64, title: &str) -> ProgrammeDto {
         is_live: true,
         is_premiere: false,
         is_finale: false,
+        is_repeat: false,
+        is_last_chance: false,
+        rating: None,
+        categories: Vec::new(),
+        genre: None,
         is_scheduled: false,
     }
 }

@@ -286,3 +286,28 @@ fn programme_icon_keeps_the_first_web_url() {
     );
     assert_eq!(v[1].icon, None, "the channel's icon is not the programme's");
 }
+
+#[test]
+fn categories_rating_and_meta_flags() {
+    let (v, st) = all(&fx("meta.xml"), Tz::UTC);
+    assert_eq!(st.programmes, 3);
+    let many = &v[0];
+    assert_eq!(many.categories, ["Series", "Sports event", "Basketball"]);
+    assert_eq!(many.rating.as_deref(), Some("TV-PG"), "first rating wins");
+    assert_ne!(many.flags & flags::REPEAT, 0);
+    assert_eq!(many.flags & flags::LAST_CHANCE, 0);
+    let last = &v[1];
+    assert_eq!(
+        last.rating.as_deref(),
+        Some("TV-14"),
+        "icon inside rating ignored"
+    );
+    assert_eq!(last.icon, None, "a rating icon is not programme art");
+    assert_ne!(last.flags & flags::LAST_CHANCE, 0);
+    assert_ne!(last.flags & flags::NEW, 0);
+    assert_eq!(last.flags & flags::REPEAT, 0);
+    let plain = &v[2];
+    assert_eq!(plain.rating, None, "empty rating");
+    assert_eq!(plain.categories, ["Comedy"]);
+    assert_eq!(plain.flags, 0);
+}

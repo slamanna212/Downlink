@@ -2,6 +2,7 @@
 //! (CLAUDE.md rule 10). Sync drops hidden and over-level channels; listing and search apply the
 //! visibility predicate below, so components never filter ad hoc.
 
+pub mod genre;
 mod play;
 
 use sqlx::FromRow;

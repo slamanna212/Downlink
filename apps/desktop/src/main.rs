@@ -162,6 +162,7 @@ macro_rules! handlers {
             commands::player::multiview_raise,
             commands::player::multiview_exit,
             commands::settings::get_settings,
+            commands::settings::guide_has_categories,
             commands::settings::set_settings,
             commands::diagnostics::get_recent_transitions,
             commands::diagnostics::get_diagnostics,

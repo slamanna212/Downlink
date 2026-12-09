@@ -3,7 +3,7 @@ use sqlx::{FromRow, QueryBuilder, Sqlite, SqliteConnection};
 use super::Store;
 use crate::error::Result;
 
-#[derive(Debug, Clone, PartialEq, Eq, FromRow)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, FromRow)]
 pub struct ProgrammeRow {
     pub channel_id: i64,
     pub start_utc: i64,
@@ -17,6 +17,75 @@ pub struct ProgrammeRow {
     pub flags: i64,
     /// Artwork URL from the guide (XMLTV `<icon>`), if any.
     pub icon: Option<String>,
+    /// From `programme_meta` (see [`PROGRAMME_COLS`]): raw categories joined by
+    /// [`CATEGORY_SEP`]. On write, rows with any meta also upsert their `programme_meta` row.
+    #[sqlx(default)]
+    pub categories: Option<String>,
+    #[sqlx(default)]
+    pub rating: Option<String>,
+    /// `programme_meta.flags` (REPEAT / LAST_CHANCE); `None` when the row has no meta.
+    #[sqlx(default)]
+    pub meta_flags: Option<i64>,
+}
+
+/// Separator between stored category strings.
+pub const CATEGORY_SEP: char = '\u{1F}';
+/// Most categories kept per programme.
+pub const MAX_CATEGORIES: usize = 8;
+
+/// Columns for a [`ProgrammeRow`] read from `programme` joined with [`PROGRAMME_META_JOIN`].
+pub(crate) const PROGRAMME_COLS: &str = "programme.channel_id, programme.start_utc, \
+    programme.end_utc, programme.ext_id, programme.title, programme.subtitle, \
+    programme.description, programme.season, programme.episode, programme.flags, programme.icon, \
+    pm.categories AS categories, pm.rating AS rating, pm.flags AS meta_flags";
+/// Join `programme_meta` (alias `pm`) onto `programme`. The end time must match too, so meta
+/// from a programme that has since been replaced at the same start is ignored.
+pub(crate) const PROGRAMME_META_JOIN: &str = "LEFT JOIN programme_meta pm \
+    ON pm.channel_id = programme.channel_id AND pm.start_utc = programme.start_utc \
+    AND pm.end_utc = programme.end_utc";
+
+/// Join categories for storage: trimmed, empty and duplicate (case-insensitive) dropped, at most
+/// [`MAX_CATEGORIES`]. `None` when nothing is left.
+pub fn join_categories<S: AsRef<str>>(cats: &[S]) -> Option<String> {
+    let mut seen: Vec<String> = Vec::new();
+    let mut out: Vec<&str> = Vec::new();
+    for c in cats {
+        let c = c.as_ref().trim();
+        let key = c.to_lowercase();
+        if c.is_empty() || c.contains(CATEGORY_SEP) || seen.contains(&key) {
+            continue;
+        }
+        seen.push(key);
+        out.push(c);
+        if out.len() >= MAX_CATEGORIES {
+            break;
+        }
+    }
+    (!out.is_empty()).then(|| out.join(&CATEGORY_SEP.to_string()))
+}
+
+/// The stored categories of a row, split.
+pub fn split_categories(joined: Option<&str>) -> Vec<String> {
+    joined
+        .map(|s| s.split(CATEGORY_SEP).map(str::to_owned).collect())
+        .unwrap_or_default()
+}
+
+/// Metadata for one programme in `programme_meta`.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ProgrammeMetaRow {
+    pub channel_id: i64,
+    pub start_utc: i64,
+    pub end_utc: i64,
+    pub categories: Option<String>,
+    pub rating: Option<String>,
+    pub flags: i64,
+}
+
+impl ProgrammeMetaRow {
+    pub fn is_empty(&self) -> bool {
+        self.categories.is_none() && self.rating.is_none() && self.flags == 0
+    }
 }
 
 /// Rows per write transaction when a guide window is stored (see `replace_programme_window`).
@@ -28,10 +97,10 @@ impl Store {
         channel_id: i64,
         start_utc: i64,
     ) -> Result<Option<ProgrammeRow>> {
-        Ok(sqlx::query_as(
-            "SELECT channel_id, start_utc, end_utc, ext_id, title, subtitle, description, season, episode, flags, icon
-             FROM programme WHERE channel_id = ? AND start_utc = ?",
-        )
+        Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
+            "SELECT {PROGRAMME_COLS} FROM programme {PROGRAMME_META_JOIN}
+             WHERE programme.channel_id = ? AND programme.start_utc = ?"
+        )))
         .bind(channel_id)
         .bind(start_utc)
         .fetch_optional(self.pool())
@@ -89,6 +158,21 @@ impl Store {
                 .await?
                 .rows_affected();
         }
+        let meta: Vec<ProgrammeMetaRow> = rows
+            .iter()
+            .filter_map(|p| {
+                let m = ProgrammeMetaRow {
+                    channel_id: p.channel_id,
+                    start_utc: p.start_utc,
+                    end_utc: p.end_utc,
+                    categories: p.categories.clone(),
+                    rating: p.rating.clone(),
+                    flags: p.meta_flags.unwrap_or(0),
+                };
+                (!m.is_empty()).then_some(m)
+            })
+            .collect();
+        Self::write_programme_meta(&mut *db, &meta).await?;
         if changed >= 1_000 {
             // Bulk inserts leave more FTS segments behind. A bounded merge keeps prefix
             // searches fast without rebuilding the index or delaying small refreshes.
@@ -97,6 +181,57 @@ impl Store {
                 .await?;
         }
         Ok(())
+    }
+
+    async fn write_programme_meta(
+        db: &mut SqliteConnection,
+        rows: &[ProgrammeMetaRow],
+    ) -> Result<u64> {
+        let mut changed = 0;
+        for chunk in rows.chunks(150) {
+            let mut query = QueryBuilder::<Sqlite>::new(
+                "INSERT INTO programme_meta (channel_id, start_utc, end_utc, categories, rating, flags) ",
+            );
+            query.push_values(chunk, |mut b, m| {
+                b.push_bind(m.channel_id)
+                    .push_bind(m.start_utc)
+                    .push_bind(m.end_utc)
+                    .push_bind(&m.categories)
+                    .push_bind(&m.rating)
+                    .push_bind(m.flags);
+            });
+            query.push(
+                " ON CONFLICT(channel_id, start_utc) DO UPDATE SET
+                   end_utc = excluded.end_utc, categories = excluded.categories,
+                   rating = excluded.rating, flags = excluded.flags
+                 WHERE (programme_meta.end_utc, programme_meta.categories, programme_meta.rating,
+                        programme_meta.flags)
+                    IS NOT (excluded.end_utc, excluded.categories, excluded.rating, excluded.flags)",
+            );
+            changed += query
+                .build()
+                .persistent(chunk.len() == 150)
+                .execute(&mut *db)
+                .await?
+                .rows_affected();
+        }
+        Ok(changed)
+    }
+
+    /// Upsert guide metadata on its own (a source's secondary feed, or a details lookup). Rows
+    /// with nothing in them are skipped. Returns rows changed.
+    pub async fn upsert_programme_meta(&self, rows: &[ProgrammeMetaRow]) -> Result<u64> {
+        let rows: Vec<ProgrammeMetaRow> = rows.iter().filter(|m| !m.is_empty()).cloned().collect();
+        if rows.is_empty() {
+            return Ok(0);
+        }
+        let mut tx = self.pool().begin_with("BEGIN IMMEDIATE").await?;
+        let mut changed = 0;
+        for chunk in rows.chunks(WINDOW_WRITE_ROWS) {
+            changed += Self::write_programme_meta(&mut tx, chunk).await?;
+        }
+        tx.commit().await?;
+        Ok(changed)
     }
 
     /// Reconcile one authoritative source window: drop stored programmes the window no longer
@@ -174,6 +309,14 @@ impl Store {
 
     /// Drop one source's programmes that ended before `before_utc`.
     pub async fn prune_source_programmes(&self, source_id: i64, before_utc: i64) -> Result<u64> {
+        sqlx::query(
+            "DELETE FROM programme_meta WHERE end_utc < ?
+               AND channel_id IN (SELECT id FROM channel WHERE source_id = ?)",
+        )
+        .bind(before_utc)
+        .bind(source_id)
+        .execute(self.pool())
+        .await?;
         let r = sqlx::query(
             "DELETE FROM programme WHERE end_utc < ?
                AND channel_id IN (SELECT id FROM channel WHERE source_id = ?)",
@@ -187,6 +330,10 @@ impl Store {
 
     /// Drop programmes that ended before `before_utc` (PLAN §7.4).
     pub async fn prune_programmes(&self, before_utc: i64) -> Result<u64> {
+        sqlx::query("DELETE FROM programme_meta WHERE end_utc < ?")
+            .bind(before_utc)
+            .execute(self.pool())
+            .await?;
         let r = sqlx::query("DELETE FROM programme WHERE end_utc < ?")
             .bind(before_utc)
             .execute(self.pool())

@@ -662,7 +662,7 @@ impl DispatcharrClient {
             // The body is only inspected, never echoed.
             let text = String::from_utf8_lossy(&r.body);
             return Err(if text.contains("must be in the future") {
-                AppError::stream("That programme has already finished, so it cannot be recorded.")
+                AppError::stream("That program has already finished, so it cannot be recorded.")
             } else {
                 AppError::stream("The server did not accept that recording.")
             });

@@ -50,7 +50,16 @@ pub struct XmltvProgramme {
     pub flags: i64,
     /// First http(s) `<icon src>` of the programme.
     pub icon: Option<String>,
+    /// Every `<category>`, in feed order (trimmed, empty dropped, at most [`MAX_CATEGORIES`]).
+    pub categories: Vec<String>,
+    /// First `<rating><value>` (e.g. `TV-14`).
+    pub rating: Option<String>,
 }
+
+/// Categories kept per programme while parsing (storage dedupes and caps again).
+const MAX_CATEGORIES: usize = 12;
+/// Longer category or rating strings are dropped.
+const MAX_LABEL: usize = 64;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct XmltvStats {
@@ -292,6 +301,8 @@ enum Field {
     Desc,
     EpNs,
     EpScreen,
+    Category,
+    Rating,
 }
 
 /// Pass 2: stream programmes into `on_programme`. Missing `stop`, `stop <= start`, unparseable
@@ -320,6 +331,7 @@ fn try_parse_programmes(
     let mut field: Option<Field> = None;
     let mut text = String::new();
     let mut got_title = false;
+    let mut in_rating = false;
     let mut ended = false;
     let mut programmes = 0;
     loop {
@@ -342,6 +354,7 @@ fn try_parse_programmes(
                         }
                         bad = false;
                         got_title = false;
+                        in_rating = false;
                         let chan = attr(e, "channel").unwrap_or_default();
                         let mut p = XmltvProgramme {
                             channel: chan,
@@ -390,12 +403,35 @@ fn try_parse_programmes(
                         }
                         _ => {}
                     },
-                    "icon" => {
+                    "icon" if !in_rating => {
                         if let Some(c) = cur.as_mut().filter(|c| c.icon.is_none()) {
                             c.icon = attr(e, "src")
                                 .map(|s| s.trim().to_owned())
                                 .filter(|s| s.starts_with("https://") || s.starts_with("http://"))
                                 .filter(|s| s.len() <= MAX_ICON_URL);
+                        }
+                    }
+                    "category" if cur.is_some() && !is_empty => {
+                        field = Some(Field::Category);
+                        text.clear();
+                    }
+                    "rating" if cur.is_some() && !is_empty => in_rating = true,
+                    "value"
+                        if in_rating
+                            && !is_empty
+                            && cur.as_ref().is_some_and(|c| c.rating.is_none()) =>
+                    {
+                        field = Some(Field::Rating);
+                        text.clear();
+                    }
+                    "previously-shown" => {
+                        if let Some(c) = cur.as_mut() {
+                            c.flags |= flags::REPEAT;
+                        }
+                    }
+                    "last-chance" => {
+                        if let Some(c) = cur.as_mut() {
+                            c.flags |= flags::LAST_CHANCE;
                         }
                     }
                     "new" => {
@@ -420,7 +456,10 @@ fn try_parse_programmes(
             Event::CData(t) if field.is_some() => text.push_str(&t),
             Event::GeneralRef(r) if field.is_some() => push_ref(&mut text, &r),
             Event::End(e) => match e.local_name().as_ref() {
-                "title" | "sub-title" | "desc" | "episode-num" if field.is_some() => {
+                "rating" => in_rating = false,
+                "title" | "sub-title" | "desc" | "episode-num" | "category" | "value"
+                    if field.is_some() =>
+                {
                     let v = text.trim().to_owned();
                     if let (Some(c), Some(f)) = (cur.as_mut(), field.take()) {
                         match f {
@@ -440,11 +479,25 @@ fn try_parse_programmes(
                                 c.season = c.season.or(s);
                                 c.episode = c.episode.or(e);
                             }
+                            Field::Category => {
+                                if !v.is_empty()
+                                    && v.len() <= MAX_LABEL
+                                    && c.categories.len() < MAX_CATEGORIES
+                                {
+                                    c.categories.push(v);
+                                }
+                            }
+                            Field::Rating => {
+                                if !v.is_empty() && v.len() <= MAX_LABEL {
+                                    c.rating = Some(v);
+                                }
+                            }
                         }
                     }
                 }
                 "programme" => {
                     field = None;
+                    in_rating = false;
                     if let Some(p) = cur.take() {
                         if bad || (p.title.is_none() && p.description.is_none()) {
                             st.dropped += 1;

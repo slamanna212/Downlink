@@ -4,7 +4,7 @@
 mod channels;
 mod legacy_credentials;
 mod meta;
-mod programmes;
+pub(crate) mod programmes;
 mod sessions;
 mod sources;
 mod userstate;
@@ -20,7 +20,9 @@ use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions, S
 use crate::error::Result;
 
 pub use channels::{ChannelRow, ChannelUpsert, UpsertCounts};
-pub use programmes::ProgrammeRow;
+pub use programmes::{
+    CATEGORY_SEP, ProgrammeMetaRow, ProgrammeRow, join_categories, split_categories,
+};
 pub use sessions::OpenSession;
 pub use sources::{NewSource, SourceRow, SourceUpdate};
 pub use userstate::{FavouriteRow, RecentRow, ResumeRow};

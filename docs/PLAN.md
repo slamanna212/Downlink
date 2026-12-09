@@ -5,7 +5,7 @@
 > Reference server: Sam's Dispatcharr at `10.1.20.202:9191` (0.32.0 at time of writing; upstream 0.34.1).
 > Implementation: M0–M5 built (2026-11); M5b (multiview, track/stream pickers, mini player) in progress;
 > Linux verified, Windows/macOS pending testers. Observed server
-> behaviour lives in `docs/dispatcharr-endpoints.md`; performance numbers in `docs/perf.md`; M0 record in
+> behavior lives in `docs/dispatcharr-endpoints.md`; performance numbers in `docs/perf.md`; M0 record in
 > `docs/M0-go-no-go.md`.
 
 ## Contents
@@ -38,9 +38,9 @@
 | Engine shipping | libmpv is bundled in every installer; never a system dependency |
 | Scope | A **viewing client**. No admin console — Dispatcharr's web UI is the admin console |
 | Must-have | Live TV, guide, **catch-up**, VOD, DVR scheduling/playback, M3U/XMLTV/Xtream sources, **multiview** |
-| Releases | Same artefact mix as Apogee (§10), signed updater artefacts, `latest.json`, auto-update with stable + dev channels |
+| Releases | Same artifact mix as Apogee (§10), signed updater artifacts, `latest.json`, auto-update with stable + dev channels |
 | Platforms | Windows x64, macOS Apple Silicon (two Mac testers), Linux x86_64 (Wayland and X11) |
-| Licence | GPL-3.0 with a GPL mpv build (default; confirm in §12) |
+| License | GPL-3.0 with a GPL mpv build (default; confirm in §12) |
 
 ---
 
@@ -58,7 +58,7 @@ Linux living-room box) nothing is a real client.
 - **Operator** (Sam): runs Dispatcharr, a few providers, 1–3 users, knows what `tvg-id` is. Wants a
   fast client with a guide that never lags, catch-up, DVR and real playback quality.
 - **Household member**: given an account by the operator. Needs a 10-foot UI, keyboard/remote
-  navigation, favourites, resume and zero settings. Any complexity leaking into this persona is a bug.
+  navigation, favorites, resume and zero settings. Any complexity leaking into this persona is a bug.
 - **Tinkerer**: wants a raw M3U/XMLTV or Xtream login, with or without Dispatcharr. Served by the
   sources in §6.
 
@@ -69,7 +69,7 @@ Linux living-room box) nothing is a real client.
 | Put something on in under 10 seconds | Opens on the last channel or Continue Watching; one keypress plays |
 | What's on tonight? | Virtualised guide grid, instant scroll |
 | Watch channel 4 | Type `4`, Enter |
-| I missed the start | **Restart this programme** from live, or pick any past programme in the guide (catch-up) |
+| I missed the start | **Restart this program** from live, or pick any past program in the guide (catch-up) |
 | Record this | Guide → record, one-off or series |
 | Why is it buffering? | Player info panel: source, bitrate, buffer, dropped frames, decoder, failover events |
 | Finish that film on the other PC | Resume synced through Dispatcharr app-data |
@@ -93,7 +93,7 @@ Differentiators, in order:
 
 - Sources: Dispatcharr (REST, API key or username/password → JWT), Xtream (`player_api.php`),
   M3U/M3U8 + XMLTV. Multiple sources at once.
-- Live TV: channel list, guide grid, groups, search, favourites, channel numbers, logos, now/next,
+- Live TV: channel list, guide grid, groups, search, favorites, channel numbers, logos, now/next,
   catch-up badges, adult/radio flags, hidden channels respected.
 - Playback: hardware decode, fast zap, audio/subtitle track picker (teletext and DVB subtitles come
   through it), passthrough, deinterlace, compact always-on-top mini player (§8.2), sleep inhibition.
@@ -101,12 +101,12 @@ Differentiators, in order:
   channel's provider streams in failover order and switch the live channel to one (§3.4).
 - **Multiview**: up to 4 live channels at once (9 when hardware and the server's stream limit allow),
   one audible, layouts follow the tile count automatically, with a featured option where one exists (§4.11, DESIGN.md §9).
-- **Catch-up**: restart current programme, play past programmes from the guide, seek within the
+- **Catch-up**: restart current program, play past programs from the guide, seek within the
   archive window, jump back to live (§5).
 - VOD: movies and series browse, detail, resume, next episode.
 - DVR: schedule/cancel from the guide (one-off and series), recordings list, watch completed and
   in-progress recordings.
-- State: favourites, recents, resume, layout — local, synced to Dispatcharr app-data.
+- State: favorites, recents, resume, layout — local, synced to Dispatcharr app-data.
 - OS integration: tray, media keys, OS media controls (SMTC / Now Playing / MPRIS), single instance,
   deep links (`downlink://play?channel=…`).
 - Auto-update with stable and dev channels (§10).
@@ -124,7 +124,7 @@ Differentiators, in order:
 ### 1.6 What "done" looks like
 
 Open the app → it is on the channel you left → arrow keys work → the guide opens instantly → a past
-programme plays from the guide → recording sets in two keypresses → no spinner lasts more than a
+program plays from the guide → recording sets in two keypresses → no spinner lasts more than a
 second without saying what it is waiting on. Every network wait over 300 ms gets a state, every
 failure gets a sentence and a retry, and no error message ever shows a credential-bearing URL.
 
@@ -241,7 +241,7 @@ Rules:
 - `downlink-core` never depends on Tauri, wry, React or mpv. Its tests run headless in seconds.
 - The UI never talks HTTP. Every call is a Tauri command returning a typed DTO.
 - `downlink-player` owns every mpv option string. No mpv options in JS or in core.
-- Every content origin is a `Source` returning the same normalised model plus a `Caps` bitflag. No UI
+- Every content origin is a `Source` returning the same normalized model plus a `Caps` bitflag. No UI
   or player code branches on source kind.
 - Nothing except an actual play request touches a **stream endpoint**: `/proxy/ts/stream/`, `/proxy/hls/`,
   `/proxy/vod/`, catch-up session URLs, and Xtream `/live/`, `/movie/`, `/series/`, `/timeshift/`
@@ -333,7 +333,7 @@ Dispatcharr's API is unversioned. Policy:
   `is_finale`. Envelope `{"data":[…]}`.
 - `Movie` / `Series` / `Episode`, `Recording`, `Logo` as per schema.
 - `CatchupSessionCreate`: `{channel_uuid, start, duration?}` (duration 1–480 min).
-- Lists are DRF-paginated `{count, next, previous, results[]}`; never assume `page_size` is honoured.
+- Lists are DRF-paginated `{count, next, previous, results[]}`; never assume `page_size` is honored.
 
 ### 3.4 Feature → endpoint map
 
@@ -348,7 +348,7 @@ Dispatcharr's API is unversioned. Policy:
 | Stream profiles (redirect detection) | stream profile list + server default from core settings (exact paths verified in M1) |
 | Guide | `GET /api/epg/grid/?channel_profile_id=&start=&end=&prev_days=&days=` |
 | Now/next | `POST /api/epg/current-programs/` `{channel_uuids:[…]}` |
-| Programme search | `GET /api/epg/programs/search/` (params verified in M1) |
+| Program search | `GET /api/epg/programs/search/` (params verified in M1) |
 | Logos | `GET /api/channels/logos/{id}/cache` |
 | Live play | `GET /proxy/ts/stream/{channel_uuid}` (opt-in HLS: `…?output_format=hls` → `/proxy/hls/<token>/index.m3u8`, stop with `DELETE /api/proxy/hls/sessions/<token>/`) |
 | Catch-up | `POST /api/catchup/sessions/`, `POST /api/catchup/sessions/{id}/position/`, `DELETE /api/catchup/sessions/{id}/` |
@@ -412,10 +412,10 @@ stores in a content-addressed cache (`sha256(url)`), and serves through a Tauri 
    number.
 2. `streams[]` order is the failover order; never reorder.
 3. Store UTC, render local; never do date math in JS without an explicit zone (§8.6).
-4. Programme ids are strings.
+4. Program ids are strings.
 5. Adult/radio/hidden filtering lives only in `catalog/`; components never filter ad hoc.
 6. `is_catchup` + `catchup_days` say a channel *may* have archive; the session endpoint is the
-   authority for a specific programme. A 4xx becomes a plain sentence.
+   authority for a specific program. A 4xx becomes a plain sentence.
 7. `hidden_from_output` channels are never shown in Downlink.
 
 ---
@@ -522,12 +522,12 @@ one click.
   re-selects the default and continues.
 - Output: Stereo / Surround / Passthrough (AC-3/E-AC-3/DTS only when the device reports it).
 - `video-sync=audio`; no client DSP. Loudness is an output-profile concern in Dispatcharr.
-- Subtitles: embedded, sidecar, teletext mode with page entry. Styling limited to size, colour,
+- Subtitles: embedded, sidecar, teletext mode with page entry. Styling limited to size, color,
   background. Track preference persists per channel and per series.
 - HDR: `target-colorspace-hint=yes` on Windows/macOS; tone-map to SDR on Linux unless the compositor
   supports HDR. Dolby Vision badge only on actual detection.
 
-### 4.9 Failure behaviour
+### 4.9 Failure behavior
 
 | Failure | User sees |
 |---|---|
@@ -537,14 +537,14 @@ one click.
 | Server unreachable | Cache keeps working; banner "Offline — showing saved guide" |
 | mpv instance dies | Supervisor restarts the session once, then reports with a crash id |
 | Display sleep / lid close | Pause, release the stream (protects provider slots) |
-| Catch-up not available for this programme | "This programme isn't in the archive" (from the session endpoint's 4xx) |
+| Catch-up not available for this program | "This program isn't in the archive" (from the session endpoint's 4xx) |
 
 ### 4.10 Bundled engine (ADR-0006)
 
 **libmpv ships inside every installer.** The user never installs mpv and never runs a different mpv
 than the one we tested.
 
-| Artefact | What ships | Load |
+| Artifact | What ships | Load |
 |---|---|---|
 | Windows NSIS | `libmpv-2.dll` + dependencies in `resources/mpv/` (zhongfly GPL x86_64 build, pinned by tag) | `LoadLibraryW` on the app-relative path |
 | macOS arm64 `.app` / `.dmg` | One self-contained `libmpv.2.dylib` (FFmpeg, libass, libplacebo linked statically) in `Contents/Frameworks/` | id `@rpath/libmpv.2.dylib`; `dlopen` from the Frameworks dir |
@@ -563,7 +563,7 @@ unsupported. No code path ever asks the user to install anything.
 Size: expect ~30–40 MB compressed per platform added by the engine; `.deb`/`.rpm` grow from Apogee's
 ~8 MB accordingly.
 
-A CI job runs each artefact on a clean VM/container with **no mpv or libmpv installed**, asserts
+A CI job runs each artifact on a clean VM/container with **no mpv or libmpv installed**, asserts
 `which mpv` is empty, and plays a fixture stream to first frame.
 
 ### 4.11 Multiview
@@ -599,26 +599,26 @@ A CI job runs each artefact on a clean VM/container with **no mpv or libmpv inst
 
 Catch-up is a v1.0 must-have and lands in M2 for Dispatcharr, M3 for M3U/Xtream.
 
-### 5.1 User-facing behaviour
+### 5.1 User-facing behavior
 
-- **Guide**: past programmes on catch-up channels within `catchup_days` show an archive badge.
-  Enter plays from the programme start. Programmes outside the window are visibly not playable.
-- **Restart this programme**: from live playback, one key (and a control-bar button) restarts the
-  current programme from its start through catch-up.
-- **Seek** within the programme with ±10 s / ±60 s and a scrub bar; the bar shows the archive edge.
+- **Guide**: past programs on catch-up channels within `catchup_days` show an archive badge.
+  Enter plays from the program start. Programs outside the window are visibly not playable.
+- **Restart this program**: from live playback, one key (and a control-bar button) restarts the
+  current program from its start through catch-up.
+- **Seek** within the program with ±10 s / ±60 s and a scrub bar; the bar shows the archive edge.
 - **Go live**: one key returns to the live stream.
-- **Continue watching**: catch-up positions resume like VOD (until the programme leaves the archive).
+- **Continue watching**: catch-up positions resume like VOD (until the program leaves the archive).
 - Channel-level badge in the list and info panel: "Catch-up · 7 days".
 
 ### 5.2 Dispatcharr sources (preferred path)
 
 1. `POST /api/catchup/sessions/` with `{channel_uuid, start, duration}` where `start` and `duration`
-   come from the **EPG programme row** (one clock source for guide and archive).
+   come from the **EPG program row** (one clock source for guide and archive).
 2. Play the returned session URL with the `seekable` profile.
 3. Report position with `POST …/{id}/position/` (throttled, every 10 s and on pause/seek).
 4. `DELETE …/{id}/` on stop, zap, navigate-away, sleep and quit; ids persisted so a crashed run's
    sessions are deleted on next start.
-5. A 4xx is the authority that this programme isn't playable → sentence from §4.9.
+5. A 4xx is the authority that this program isn't playable → sentence from §4.9.
 
 ### 5.3 M3U and Xtream sources (template path)
 
@@ -645,17 +645,17 @@ catchup="default" catchup-days="7"
 catchup-source="http://host/streaming/timeshift.php?username=U&password=P&stream=<id>&utc={utc}&duration={duration:60}"
 ```
 
-`{utc}` is programme start in Unix seconds; `{duration:N}` is length in seconds divided by N (Kodi convention), so `{duration:60}` is minutes; bare `{duration}` is seconds. Template-path
+`{utc}` is program start in Unix seconds; `{duration:N}` is length in seconds divided by N (Kodi convention), so `{duration:60}` is minutes; bare `{duration}` is seconds. Template-path
 sessions have no server session to delete.
 
 ### 5.4 Acceptance
 
-- Picking yesterday's programme in the guide plays it via `/api/catchup/sessions/`, seeks, resumes,
+- Picking yesterday's program in the guide plays it via `/api/catchup/sessions/`, seeks, resumes,
   and deletes its session on stop.
-- The same channel added as an Xtream source plays the same programme via the `timeshift.php`
-  template, with `{utc}`/`{duration}` filled from the same programme row.
+- The same channel added as an Xtream source plays the same program via the `timeshift.php`
+  template, with `{utc}`/`{duration}` filled from the same program row.
 - An `xc`-mode provider in a non-UTC timezone plays the correct hour (fixture test with a fake clock).
-- "Restart this programme" from live starts at the programme's start time ± one GOP.
+- "Restart this program" from live starts at the program's start time ± one GOP.
 
 ---
 
@@ -707,7 +707,7 @@ Ingestion is separate from the source:
 - Attributes: `tvg-id`, `tvg-name`, `tvg-chno` (float), `tvg-logo`, `group-title`, `radio`,
   `tvg-shift`, `catchup*`, `type="playlist"` (include: fetch and merge, depth 2, cycle detection).
 - Aux lines: `#EXTVLCOPT:http-user-agent=…` / `http-referrer=…`, `#EXTHTTP:{json}`, `#EXTGRP`
-  (per-channel), `#KODIPROP` (DRM tags → channel labelled "DRM — not supported", excluded from play).
+  (per-channel), `#KODIPROP` (DRM tags → channel labeled "DRM — not supported", excluded from play).
 - Pipe headers on URLs (`url|user-agent=…`) → mpv `http-header-fields`; URL never rewritten.
 - Hostile input: streaming (never `read_to_string`), lossy UTF-8 with Windows-1252 fallback, CRLF/CR/
   BOM, 50 MB single-line files, truncated entries. Per-entry error isolation; dropped entries counted.
@@ -715,13 +715,13 @@ Ingestion is separate from the source:
 
 ### 6.4 XMLTV
 
-- `quick-xml`, streaming, two passes (channels then programmes), 5,000-row batched transactions.
+- `quick-xml`, streaming, two passes (channels then programs), 5,000-row batched transactions.
 - Sniff gzip/xz magic bytes; don't trust the extension.
 - Timestamps `YYYYMMDDHHMMSS ±HHMM`; missing offset → local time with a warning.
 - Join order: `tvg-id` == `<channel id>` → `tvg-name` == `<display-name>` (also spaces→underscores) →
   display name; case-insensitive, `HD|FHD|UHD|4K` suffix stripped. Every non-id match is recorded so
   the UI can show "guide matched by name", and unmatched channels are one click from a manual remap.
-- De-duplicate by `(channel, start, title)`; never delete future programmes on a failed refresh;
+- De-duplicate by `(channel, start, title)`; never delete future programs on a failed refresh;
   show "guide last updated 4 h ago".
 
 ### 6.5 Xtream
@@ -741,22 +741,22 @@ answers XC-enabled users; a 401 there is shown as a permissions problem, not a w
 
 Strip quality suffixes into a `quality` field, map `group-title` / Xtream `category_name` to one group
 table, assign a **stable synthetic id** (`tvg-id` if present, else `hash(name|group|url-host)`), so a
-playlist refresh updates rows instead of duplicating them and favourites survive a provider URL change.
+playlist refresh updates rows instead of duplicating them and favorites survive a provider URL change.
 
 ### 6.7 Measured reference (Sam's server, Dispatcharr 0.32.0)
 
 - `/output/m3u`: 544 entries, 11 groups, attributes `tvg-id` (defaults to channel number as string),
   `tvg-name`, `tvg-logo` (server logo cache), `tvg-chno` (fractional, e.g. `5.5`), `group-title`; no
   catch-up tags.
-- `/output/epg`: 4.6 MB, 15,098 programmes over 14 days. `days=1&prev_days=1` → 3.3 MB / 10,119
-  programmes.
+- `/output/epg`: 4.6 MB, 15,098 programs over 14 days. `days=1&prev_days=1` → 3.3 MB / 10,119
+  programs.
 
 ### 6.8 Acceptance
 
 - A 150,000-entry M3U imports in < 3 s with < 300 MB peak RSS; one malformed entry never aborts it.
 - Xtream against Dispatcharr and against one third-party panel fixture yield identical internal models.
 - Re-importing an unchanged playlist changes zero row ids; a provider URL change keeps ids and
-  favourites.
+  favorites.
 - A Widevine `#KODIPROP` entry shows "DRM — not supported".
 - A credential-bearing playlist leaves no secret in logs (test).
 
@@ -924,9 +924,9 @@ DB target < 150 MB for 20k channels + guide.
 }
 ```
 
-- Merge: every item is last-writer-wins by `u`. Deleted favourites stay as `d: true` for 30 days so
+- Merge: every item is last-writer-wins by `u`. Deleted favorites stay as `d: true` for 30 days so
   deletes don't resurrect.
-- Caps: 500 favourites, 200 recents, 500 resume entries; drop oldest resume entries first.
+- Caps: 500 favorites, 200 recents, 500 resume entries; drop oldest resume entries first.
 - Best-effort: local state is authoritative; a failed PUT retries with backoff.
 - Only Dispatcharr sources sync. M3U/Xtream state is local.
 
@@ -940,7 +940,7 @@ newer than the app (downgrade after a dev-channel build), refuse to open and off
 | Action | Offline |
 |---|---|
 | Browse, guide, search | Works from cache, banner shows "as of hh:mm" |
-| Favourites/recents/resume edits | Applied locally, synced later |
+| Favorites/recents/resume edits | Applied locally, synced later |
 | Play live / catch-up / VOD | Fails with "server unreachable" + retry |
 | DVR schedule | Disabled with "needs a connection to your server" |
 
@@ -956,13 +956,13 @@ chrome recedes.
 ```
 Home
 ├─ Continue watching        (last channel, VOD, catch-up, recordings)
-├─ Favourites
-├─ On now                   (current programme per favourite)
+├─ Favorites
+├─ On now                   (current program per favorite)
 └─ Recently watched
 Live TV
 ├─ Channels                 group sidebar, list
 ├─ Guide                    G
-├─ Channel detail           now/next, catch-up window, record, favourite
+├─ Channel detail           now/next, catch-up window, record, favorite
 └─ Multiview                2–9 live tiles (from the player or a channel's context menu)
 Movies / Series             (absent if no source has VOD)
 Recordings                  Upcoming · In progress · Completed  (absent if no source has DVR)
@@ -984,25 +984,25 @@ name, now/next with progress line, flags (catch-up, radio, HD/4K, DRM). Virtuali
 max. Group sidebar with counts. Type-ahead search (`/` or just type) on name, number, `tvg-id`.
 
 **Guide.** 30-minute ticks, day separators, "now" line. Sticky 180 px channel column and sticky time
-header (two-axis virtualisation). Visible span 3/6/12/24 h. Past programmes with archive get a badge
-and are playable; past programmes without archive are dimmed. Programme block: title (2 lines), time,
+header (two-axis virtualisation). Visible span 3/6/12/24 h. Past programs with archive get a badge
+and are playable; past programs without archive are dimmed. Program block: title (2 lines), time,
 progress fill for the current one, new/live/finale badges, record dot when scheduled.
 Click/Enter: now → play live; past with archive → catch-up; future → detail. Right-click/long-press:
 record menu. `PgUp/PgDn` page, `Home` jumps to now. "No guide data for this channel" is a row.
 
 **Player.** Video fills the window; controls fade after 3 s idle. Control bar: play/pause, restart
-programme, ±10 s (seekable only), Go live (catch-up only), volume, audio track, subtitle track, PiP,
+program, ±10 s (seekable only), Go live (catch-up only), volume, audio track, subtitle track, PiP,
 fullscreen, info, plus three menus: **audio** (tracks with language/codec), **subtitles** (off +
 tracks, teletext included), and **stream** (Dispatcharr with `Caps::STREAM_SWITCH` only: provider
 streams in failover order, current marked, a one-line note that switching affects everyone watching
 the channel). Mini player and multiview buttons sit next to fullscreen. Zap overlay: number + logo + name pill for 1.2 s. Info panel (I): channel,
-programme + progress, source/stream index, resolution, codec, frame rate, HDR (PQ/HLG, tone-mapped or
-not), colour primaries + bit depth, audio codec/channels/sample rate, container, bitrate, download rate,
+program + progress, source/stream index, resolution, codec, frame rate, HDR (PQ/HLG, tone-mapped or
+not), color primaries + bit depth, audio codec/channels/sample rate, container, bitrate, download rate,
 A/V sync, buffer, dropped frames, `hwdec-current`. Errors are inline overlays with one action.
 Back (control bar button or Esc) returns to the screen the player was opened from. From the guide,
 playback continues in the preview pane's top-right box (mini player); clicking it reopens the player.
 While the guide mini player is active, the preview pane describes what is playing regardless of grid
-focus. With nothing playing, the pane follows the grid selection and shows programme art.
+focus. With nothing playing, the pane follows the grid selection and shows program art.
 
 **Mini player (PiP).** `P` or the control-bar button turns the window into a compact, borderless,
 always-on-top video window (default 480×270, remembers size and corner) with hover-only play/pause,
@@ -1039,9 +1039,9 @@ hover-only affordances.
 | `Esc` | back |
 | `G` / `L` | guide / live list |
 | `/` | search |
-| `F` | favourite |
+| `F` | favorite |
 | `R` | record (guide context) |
-| `S` | restart programme (catch-up) |
+| `S` | restart program (catch-up) |
 | `End` | go live |
 | `I` | info panel |
 | `A` / `T` | audio track / subtitle track menu (player) |
@@ -1064,7 +1064,7 @@ variables. Constraints it must respect:
   nothing animates during scroll. Respect `prefers-reduced-motion`.
 - Comfortable / compact density.
 - Blur only on overlays, and **off on Linux** by default (WebKitGTK cost).
-- Missing logo → channel initials on a deterministic colour from the channel id, never a grey box.
+- Missing logo → channel initials on a deterministic color from the channel id, never a gray box.
 - Focus visible on every interactive element at all times (2 px accent ring + glow).
 - Contrast ≥ 4.5:1 text, ≥ 3:1 large text and focus rings.
 
@@ -1145,7 +1145,7 @@ M0 spike → M1 skeleton + release pipeline → M2 live TV + catch-up → M3 sou
 - A real channel from the reference server plays; zap measured p50/p95 over 20 zaps per platform.
 - A Redirect-profile channel plays and the provider never receives `X-API-Key`.
 - A catch-up session from the reference server plays and seeks.
-- HEVC + HDR sample decodes with hwdec and correct colour.
+- HEVC + HDR sample decodes with hwdec and correct color.
 - `gpu-next` availability through the render API recorded.
 - One-page go/no-go record with numbers and, if needed, the per-platform fallback.
 
@@ -1154,8 +1154,8 @@ M0 spike → M1 skeleton + release pipeline → M2 live TV + catch-up → M3 sou
 Workspace and crates; CI build matrix; Dispatcharr client + `AppError`; keychain auth; SQLite schema +
 migrations + FTS5; channel/group sync; player state machine + events; virtualised channel list with
 play/pause and basic overlay; now/next; diagnostics panel + redaction; Mantine shell with theme from
-Claude Design; spatial navigation wired; **full release workflow (§10) producing every artefact,
-signed updater artefacts and `latest.json`; dev channel live**; macOS universal libmpv script.
+Claude Design; spatial navigation wired; **full release workflow (§10) producing every artifact,
+signed updater artifacts and `latest.json`; dev channel live**; macOS universal libmpv script.
 
 Acceptance:
 
@@ -1169,15 +1169,15 @@ Acceptance:
 ### M2 — Live TV + catch-up (Dispatcharr)
 
 Guide grid (two-axis virtualisation, sticky axes); guide windowing + catch-up history fill +
-timezones; search; favourites, recents, Continue Watching; **catch-up: guide playback, restart
-programme, seek, go live, resume, session cleanup**; image pipeline; zap UX (pre-warm, local dwell
+timezones; search; favorites, recents, Continue Watching; **catch-up: guide playback, restart
+program, seek, go live, resume, session cleanup**; image pipeline; zap UX (pre-warm, local dwell
 prefetch, overlay, failover); playback settings.
 
 Acceptance:
 
 - Guide opens < 300 ms from cache, scrolls at 60 fps with 5k channels, correct across timezones.
 - Search finds by name or number in < 30 ms on a 150k-channel fixture.
-- Favourites, recents, Continue Watching survive restart and follow the user to a second machine.
+- Favorites, recents, Continue Watching survive restart and follow the user to a second machine.
 - §5.4 Dispatcharr criteria pass.
 - Zap p50 < 1.2 s / p95 < 2.5 s on the reference server; failover visible and automatic.
 - Browsing the guide for 60 s with the cursor moving generates **zero** requests to stream endpoints (test).
@@ -1249,7 +1249,7 @@ update path tested stable → stable and dev → stable.
 
 Acceptance:
 
-- Every Windows and Linux §10.1 artefact installs and launches on a clean machine.
+- Every Windows and Linux §10.1 artifact installs and launches on a clean machine.
 - The updater moves a user from 1.0.0 to 1.0.1.
 - No provider names or copyrighted screenshots in the repo.
 
@@ -1280,7 +1280,7 @@ a detached floating PiP window. (macOS ships after 1.0, in M7.)
 
 Same model as Apogee and MatchExec: version bump on `main` → draft release; dev builds on demand.
 
-### 10.1 Artefacts per release
+### 10.1 Artifacts per release
 
 Windows and Linux for now; macOS is added later (§10.5). Versioned, with `.sig` updater signatures:
 
@@ -1400,7 +1400,7 @@ pnpm -C apps/ui build
 ```
 
 - `unsafe` only in `downlink-player` / `downlink-platform` shims, each with a `// SAFETY:` comment.
-- `cargo-deny` licence allowlist: MIT, Apache-2.0, BSD-2/3, ISC, MPL-2.0, Zlib, Unicode-3.0, plus GPL
+- `cargo-deny` license allowlist: MIT, Apache-2.0, BSD-2/3, ISC, MPL-2.0, Zlib, Unicode-3.0, plus GPL
   for the mpv boundary (GPL-3.0 project).
 
 ### 11.4 Testing
@@ -1436,7 +1436,7 @@ pnpm tauri dev
 `downlink-cli` exercises the core without the UI:
 `cargo run -p downlink-cli -- --source http://localhost:9191 --key $KEY channels --search news`.
 
-Local dev may use a system mpv/libmpv (`DOWNLINK_MPV_PATH`); release artefacts never do.
+Local dev may use a system mpv/libmpv (`DOWNLINK_MPV_PATH`); release artifacts never do.
 
 ### 11.7 Running costs
 
@@ -1470,7 +1470,7 @@ Local dev may use a system mpv/libmpv (`DOWNLINK_MPV_PATH`); release artefacts n
 | R13 | Users bring DRM channels | M | L | Detect at import, label, exclude | Support questions about black screens |
 | R14 | Unsigned builds deter non-technical users | M | L | Documented first-run steps; optional signing before 1.0 | Testers stuck at SmartScreen/Gatekeeper |
 | R15 | Updater ships a broken build to everyone | L | H | Dev channel first; stable only from tagged releases; downgrade guard | Crash reports after a stable release |
-| R16 | Licence mismatch (GPL mpv) | L | M | GPL-3.0 project | Packaging/licence review flags it |
+| R16 | License mismatch (GPL mpv) | L | M | GPL-3.0 project | Packaging/license review flags it |
 
 ### 12.2 Decision log
 
@@ -1488,7 +1488,7 @@ Local dev may use a system mpv/libmpv (`DOWNLINK_MPV_PATH`); release artefacts n
 | D10 | M3U/XMLTV/Xtream sources in 1.0 (M3) | Decided |
 | D11 | libmpv bundled in every installer (ADR-0006) | **Decided (Sam)** |
 | D12 | Catch-up is a 1.0 must-have (Dispatcharr in M2, templates in M3) | **Decided (Sam)** |
-| D13 | Release artefacts mirror Apogee; auto-update with stable + dev channels | **Decided (Sam)** |
+| D13 | Release artifacts mirror Apogee; auto-update with stable + dev channels | **Decided (Sam)** |
 | D14 | macOS universal, validated by two Mac testers | **Decided (Sam)** |
 | D15 | Hand-written Dispatcharr client (no codegen) | Decided |
 | D16 | Automated tests use a separate test Dispatcharr container, never real providers | Decided |
@@ -1499,7 +1499,7 @@ Local dev may use a system mpv/libmpv (`DOWNLINK_MPV_PATH`); release artefacts n
 
 ### 12.3 Open questions
 
-1. **Licence** — GPL-3.0 (default) or something else? A permissive licence forces an LGPL mpv build
+1. **License** — GPL-3.0 (default) or something else? A permissive license forces an LGPL mpv build
    and loses mpv's X11 output.
 2. **Signing before 1.0** — decided: Windows unsigned, macOS via Apple Developer ID when Mac builds start (§10.5).
 3. **Multi-user on one machine** — default: the OS user account is the profile in 1.0.
@@ -1515,7 +1515,7 @@ Local dev may use a system mpv/libmpv (`DOWNLINK_MPV_PATH`); release artefacts n
 2. Generate the updater keypair (`pnpm tauri signer generate`), store the private key + password as
    repo secrets, put the public key in `tauri.conf.json`.
 3. Stand up the test Dispatcharr container with a synthetic M3U (ffmpeg-generated channels served by
-   a local web server), one dummy EPG with past programmes, catch-up enabled on at least one channel,
+   a local web server), one dummy EPG with past programs, catch-up enabled on at least one channel,
    one Redirect-profile channel, and an API key.
 4. Send the testers the first dev build once M1's release workflow is green.
 
@@ -1552,7 +1552,7 @@ recipes, not the media.
 | Zap against reference server | Recorded; p50 < 2 s to proceed | Tune buffer/pre-warm; investigate server acquire time |
 | Redirect channel | Key never reaches a non-server host | Fix §3.5 handling before M1 |
 | Catch-up session | Plays and seeks | Investigate session URL/auth before M2 |
-| HEVC/HDR sample | hwdec, correct colour | Document per-GPU; `hwdec=no` path |
+| HEVC/HDR sample | hwdec, correct color | Document per-GPU; `hwdec=no` path |
 
 If Linux fails on every compositor, Windows and macOS proceed and Linux follows with the
 separate-window fallback. If all three fail, switch the shell to Flutter + media_kit; the core crates

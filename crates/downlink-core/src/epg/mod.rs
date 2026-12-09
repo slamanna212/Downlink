@@ -27,7 +27,7 @@ pub struct NowNext {
     pub next: Option<ProgrammeRow>,
 }
 
-const PCOLS: &str = "channel_id, start_utc, end_utc, ext_id, title, subtitle, description, season, episode, flags, icon";
+use crate::store::programmes::{PROGRAMME_COLS as PCOLS, PROGRAMME_META_JOIN as PJOIN};
 
 /// Now/next for one channel: `start <= now < end`, and the first programme starting at/after that
 /// one ends (or after `now` when nothing is airing).
@@ -59,7 +59,7 @@ pub async fn now_next_many(
                  ORDER BY start_utc LIMIT 1)
              FROM current LEFT JOIN programme p ON p.rowid = current_row
          )
-         SELECT is_current, {PCOLS} FROM slots JOIN programme ON programme.rowid = programme_row"
+         SELECT is_current, {PCOLS} FROM slots JOIN programme ON programme.rowid = programme_row {PJOIN}"
     )))
     .bind(ids)
     .bind(now)
@@ -97,9 +97,10 @@ pub async fn window(
     }
     let ids_json = serde_json::to_string(channel_ids)?;
     let mut rows: Vec<ProgrammeRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-        "SELECT {PCOLS} FROM programme
-         WHERE channel_id IN (SELECT value FROM json_each(?1)) AND start_utc < ?2 AND end_utc > ?3
-         ORDER BY channel_id, start_utc"
+        "SELECT {PCOLS} FROM programme {PJOIN}
+         WHERE programme.channel_id IN (SELECT value FROM json_each(?1))
+           AND programme.start_utc < ?2 AND programme.end_utc > ?3
+         ORDER BY programme.channel_id, programme.start_utc"
     )))
     .bind(ids_json)
     .bind(w.end_utc)
@@ -128,6 +129,7 @@ fn to_row(channel_id: i64, p: &Programme) -> ProgrammeRow {
         episode: p.episode,
         flags: p.flags,
         icon: None,
+        ..Default::default()
     }
 }
 

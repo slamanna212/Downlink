@@ -544,13 +544,13 @@ impl Service {
     }
 
     async fn programme_details(&self, id: &str) -> Result<MediaDetailsDto> {
-        let (channel_id, start) = parse_programme_id(id)
-            .ok_or_else(|| AppError::local("That programme is not valid."))?;
+        let (channel_id, start) =
+            parse_programme_id(id).ok_or_else(|| AppError::local("That program is not valid."))?;
         let p = self
             .store
             .programme_row(channel_id, start)
             .await?
-            .ok_or_else(|| AppError::local("That programme is no longer in the guide."))?;
+            .ok_or_else(|| AppError::local("That program is no longer in the guide."))?;
         let ch = self
             .store
             .channel(channel_id)
@@ -568,7 +568,28 @@ impl Service {
             ext_id: p.ext_id.clone(),
             runtime_mins: Some((p.end_utc - p.start_utc) / 60).filter(|m| *m > 0),
         };
-        Ok(self.airing_details(airing).await)
+        let out = self.airing_details(airing).await;
+        if p.meta_flags.is_none() {
+            // The server's details (cached by now) carry what a windowed guide omits: keep them
+            // on the guide row so its genre colour and repeat badge show from now on.
+            if let Some(x) = self
+                .programme_extra(ch.source_id, p.ext_id.as_deref())
+                .await
+            {
+                let meta = crate::store::ProgrammeMetaRow {
+                    channel_id,
+                    start_utc: p.start_utc,
+                    end_utc: p.end_utc,
+                    categories: crate::store::join_categories(&x.categories),
+                    rating: x.rating.clone(),
+                    flags: if x.previously_shown { flags::REPEAT } else { 0 },
+                };
+                if let Err(e) = self.store.upsert_programme_meta(&[meta]).await {
+                    tracing::debug!(error = %e, "programme metadata not saved");
+                }
+            }
+        }
+        Ok(out)
     }
 
     /// Artwork for a guide programme, as a `dlimg://` URL: the guide's own icon first, then the
@@ -577,8 +598,8 @@ impl Service {
     /// of the same episode) need no lookups; the image itself is kept by the image cache.
     /// Never touches a stream endpoint (CLAUDE.md rule 4).
     pub async fn programme_art(&self, id: &str) -> Result<Option<String>> {
-        let (channel_id, start) = parse_programme_id(id)
-            .ok_or_else(|| AppError::local("That programme is not valid."))?;
+        let (channel_id, start) =
+            parse_programme_id(id).ok_or_else(|| AppError::local("That program is not valid."))?;
         let Some(p) = self.store.programme_row(channel_id, start).await? else {
             return Ok(None);
         };

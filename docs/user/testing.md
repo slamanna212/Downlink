@@ -38,13 +38,13 @@ artwork in public places, please).
 
 ### 4. Catch-up (if your source has an archive)
 
-- Play a past programme from the guide. Seek forward and back. Pause and resume.
+- Play a past program from the guide. Seek forward and back. Pause and resume.
 - Go live again. Switch channels while watching catch-up and check the server shows no leftover session.
 
 ### 5. Media keys and OS controls
 
 - Play/pause media key pauses and resumes. The OS media widget shows what is playing
-  (Linux: the GNOME/KDE media control; Windows: the volume flyout; macOS: Control Centre).
+  (Linux: the GNOME/KDE media control; Windows: the volume flyout; macOS: Control Center).
 - Tray icon (Windows/macOS, Linux with AppIndicator): Show/hide, Play/pause, Quit work.
 
 ### 6. Sleep and lid close
@@ -73,6 +73,6 @@ artwork in public places, please).
 3. Send the zip with a short description: what you did, what you expected, what happened, and the machine details
    from "Before you start".
 
-For a crash, also send the time it happened. For picture problems ("green screen", wrong colours) the
+For a crash, also send the time it happened. For picture problems ("green screen", wrong colors) the
 hardware-decoder line in the bundle is the first thing we look at; there is also a **Hardware decoding** setting in Settings,
 Playback, which is worth trying and reporting.

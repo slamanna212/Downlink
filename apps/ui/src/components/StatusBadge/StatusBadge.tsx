@@ -4,7 +4,7 @@ import { t, type MessageKey } from '../../lib/i18n';
 import { Icon } from '../Icon/Icon';
 import classes from './StatusBadge.module.css';
 
-export type StatusBadgeKind = 'live' | 'rec' | 'catchup' | 'new' | 'hd' | '4k' | 'radio' | 'drm' | 'premiere' | 'finale' | 'repeat' | 'interrupted' | 'cert' | 'likelyLive' | 'likelyLiveShort' | 'replay';
+export type StatusBadgeKind = 'live' | 'rec' | 'catchup' | 'new' | 'hd' | '4k' | 'radio' | 'drm' | 'premiere' | 'finale' | 'repeat' | 'interrupted' | 'cert' | 'likelyLive' | 'likelyLiveShort' | 'replay' | 'lastChance';
 
 const LABEL: Record<StatusBadgeKind, MessageKey> = {
   live: 'badge.live',
@@ -23,25 +23,27 @@ const LABEL: Record<StatusBadgeKind, MessageKey> = {
   likelyLive: 'badge.likelyLive',
   likelyLiveShort: 'badge.likelyLiveShort',
   replay: 'badge.replay',
+  lastChance: 'badge.lastChance',
 };
 
 const TONE: Record<StatusBadgeKind, string> = {
   live: classes.live ?? '',
   rec: classes.live ?? '',
   catchup: classes.catchup ?? '',
-  new: classes.outline ?? '',
+  new: classes.new ?? '',
   hd: classes.outline ?? '',
   '4k': classes.outline ?? '',
   radio: classes.outline ?? '',
   drm: classes.drm ?? '',
-  premiere: classes.outline ?? '',
-  finale: classes.outline ?? '',
+  premiere: classes.event ?? '',
+  finale: classes.event ?? '',
   repeat: classes.drm ?? '',
   interrupted: classes.warn ?? '',
   cert: classes.outline ?? '',
   likelyLive: classes.outline ?? '',
   likelyLiveShort: classes.outline ?? '',
   replay: classes.drm ?? '',
+  lastChance: classes.event ?? '',
 };
 
 export interface StatusBadgeProps {

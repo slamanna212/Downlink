@@ -257,7 +257,7 @@ fn fill(src: &str, t: &CatchupTemplate, c: &ExpandCtx<'_>, start: i64, end: i64)
 /// Build the archive URL for a programme.
 pub fn expand(t: &CatchupTemplate, c: &ExpandCtx<'_>) -> Result<String> {
     if c.end_utc <= c.start_utc {
-        return Err(AppError::stream("This programme has no valid time range."));
+        return Err(AppError::stream("This program has no valid time range."));
     }
     let start = c.start_utc + t.correction_secs;
     let end = c.end_utc + t.correction_secs;

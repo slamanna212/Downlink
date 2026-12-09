@@ -39,6 +39,7 @@ fn prog(channel_id: i64, start: i64, title: &str, sub: Option<&str>, flags: i64)
         episode: None,
         flags,
         icon: None,
+        ..Default::default()
     }
 }
 

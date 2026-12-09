@@ -458,18 +458,48 @@
   pointer-events: none;
 }
 
-/* Lightweight NEW tag for blocks (the full StatusBadge is too heavy to mount hundreds of times). */
-.newTag {
+/* Lightweight badges for blocks (the full StatusBadge is too heavy to mount hundreds of times).
+   Same tones as StatusBadge: LIVE live tint, NEW sky, PREMIERE/FINALE/LAST CHANCE fuchsia. */
+.tag {
   flex: none;
   padding: 0 var(--mantine-spacing-xs);
-  border: 1px solid var(--dl-outline-badge);
   border-radius: var(--mantine-radius-sm);
   font-size: 0.6875rem;
   font-weight: 700;
   letter-spacing: 0.05em;
-  line-height: 1.3;
+  line-height: 1.45;
   text-transform: uppercase;
-  color: var(--dl-text-2);
+  background: var(--dl-badge-event-tint);
+  color: var(--dl-badge-event-text);
 }
+.tag[data-tag='live'] { background: var(--dl-live-tint); color: var(--dl-live-text); }
+.tag[data-tag='new'] { background: var(--dl-badge-new-tint); color: var(--dl-badge-new-text); }
+.tag[data-tag='repeat'] { background: var(--dl-surface-3); color: var(--dl-text-dim); }
+.block[data-state='past-none'] .tag { background: transparent; color: var(--dl-text-disabled); }
+
+/* Genre color (DESIGN §7 Guide): a 3 px stripe on the leading edge in every state, plus a wash of
+   the genre hue over the state's surface: 10% future and now, 6% past, 18% focused. The now fill and
+   bar (accent) stay on top, so progress still reads. */
+.block[data-genre] .face {
+  background: color-mix(in srgb, var(--g) 10%, var(--dl-guide-future));
+}
+.block[data-genre] .face::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--g);
+  z-index: 1;
+}
+.block[data-genre]:hover .face { background: color-mix(in srgb, var(--g) 10%, var(--dl-surface-3)); }
+.block[data-genre][data-state='now'] .face { background: color-mix(in srgb, var(--g) 10%, var(--dl-guide-now)); }
+.block[data-genre][data-state='past-archive'] .face { background: color-mix(in srgb, var(--g) 6%, var(--dl-guide-past)); }
+.block[data-genre][data-state='past-archive'] .face::before,
+.block[data-genre][data-state='past-none'] .face::before { opacity: 0.45; }
+.block[data-genre][data-state='past-none'] .face { background: transparent; }
+.block[data-genre][data-focused] .face,
+.block[data-genre]:focus-visible .face { background: color-mix(in srgb, var(--g) 18%, var(--dl-guide-focus)); }
 
 .rowWrap { display: contents; }

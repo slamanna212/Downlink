@@ -88,6 +88,7 @@ async fn world() -> World {
             episode: Some(5),
             flags: 0,
             icon: None,
+            ..Default::default()
         }])
         .await
         .unwrap();
@@ -185,6 +186,20 @@ async fn programme_details_merge_source_first_then_tmdb() {
     );
     let crew: Vec<_> = d.crew.iter().map(|c| c.job).collect();
     assert_eq!(crew, vec!["creator", "director", "writer"]);
+
+    // The server's categories, rating and repeat flag are kept on the guide row.
+    let row = w
+        .store
+        .programme_row(w.channel_id, START)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        downlink_core::store::split_categories(row.categories.as_deref()),
+        vec!["Drama", "Mystery"]
+    );
+    assert_eq!(row.rating.as_deref(), Some("TV-14"));
+    assert_eq!(row.meta_flags, Some(downlink_core::source::flags::REPEAT));
 
     // Second view: every answer comes from the cache (the mocks expect one call each).
     let again = w
@@ -336,6 +351,7 @@ async fn programme_art_prefers_the_guide_icon_then_the_server_and_caches_the_pic
             episode: None,
             flags: 0,
             icon: Some("https://img.example.test/late.jpg".into()),
+            ..Default::default()
         }])
         .await
         .unwrap();

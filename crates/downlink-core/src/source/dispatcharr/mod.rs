@@ -1179,7 +1179,7 @@ impl DispatcharrClient {
         if matches!(r.status.as_u16(), 400 | 404 | 409 | 410 | 422) {
             // The session endpoint is the authority (PLAN §3.8.6): plain sentence, no raw body.
             return Err(AppError::stream(
-                "This programme is not available to watch from the archive.",
+                "This program is not available to watch from the archive.",
             ));
         }
         let v = r.ok("catch-up")?.json()?;
@@ -1477,6 +1477,45 @@ impl Source for DispatcharrClient {
 
     async fn guide(&self, window: TimeWindow) -> Result<Vec<Programme>> {
         self.grid(window, None).await
+    }
+
+    /// `GET /output/epg`: Dispatcharr's XMLTV output, which keeps the `<category>`, `<rating>`
+    /// and `<previously-shown>` the grid drops. Channel ids there are channel numbers. Servers
+    /// that allow it only on the LAN (the default since 0.23) answer 403 elsewhere: an error the
+    /// caller logs and skips.
+    async fn guide_meta_feed(
+        &self,
+        prev: Option<&crate::m3u::load::Validators>,
+    ) -> Result<Option<super::GuideFeed>> {
+        use crate::m3u::load::{Conditional, conditional_guide, url_hash, with_validators};
+        let url = self.url("output/epg")?;
+        let (hname, hval) = self.auth_header().await?;
+        let mut v = reqwest::header::HeaderValue::from_str(hval.expose())
+            .map_err(|_| AppError::auth("The credential contains invalid characters."))?;
+        v.set_sensitive(true);
+        let req = with_validators(
+            self.http.get(url.clone()).header(hname, v),
+            url.as_str(),
+            prev,
+        );
+        let resp = req.send().await?;
+        let status = resp.status();
+        if !status.is_success() && status != StatusCode::NOT_MODIFIED {
+            return Err(AppError::from_status(
+                status.as_u16(),
+                None,
+                "the guide categories",
+            ));
+        }
+        let (file, validators) = match conditional_guide(resp, url_hash(url.as_str())).await? {
+            Conditional::NotModified => (None, prev.cloned().unwrap_or_default()),
+            Conditional::Fetched(f, v) => (Some(f), v),
+        };
+        Ok(Some(super::GuideFeed {
+            file,
+            validators,
+            default_tz: None,
+        }))
     }
 
     async fn play(&self, ch: ChannelKey) -> Result<PlayPlan> {

@@ -74,6 +74,6 @@ used. This is not legal advice.
 
 Downlink contains and bundles mpv/libmpv (GPL) and FFmpeg libraries; their licences apply to those parts.
 
-## Licence
+## License
 
 GPL-3.0-or-later. See [`LICENSE`](LICENSE).

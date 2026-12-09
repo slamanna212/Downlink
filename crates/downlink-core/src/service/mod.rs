@@ -105,6 +105,15 @@ struct GuideFeedState {
     ingested_at: i64,
 }
 
+/// Last download of a source's guide-metadata feed (`Source::guide_meta_feed`).
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+struct GuideMetaState {
+    validators: crate::m3u::load::Validators,
+    ingested_at: i64,
+}
+
+const GUIDE_META_KEY_PREFIX: &str = "guide_meta.";
+
 fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
@@ -1227,7 +1236,67 @@ impl Service {
                 tracing::warn!(error = %e, phase, "guide fill failed");
             }
         }
+        match self.sync_guide_meta(source_id, client, now).await {
+            Ok(true) => self.emit(Event::CatalogUpdated(
+                self.counts(source_id, CatalogChange::Guide).await?,
+            )),
+            Ok(false) => {}
+            // Optional: the guide works without it (no categories, no repeat badges).
+            Err(e) => tracing::info!(error = %e, "guide categories unavailable"),
+        }
         Ok(())
+    }
+
+    /// Fill `programme_meta` from the source's metadata feed (Dispatcharr `/output/epg`), at most
+    /// once a day unless the server says the file changed. `true` when anything was written.
+    async fn sync_guide_meta(
+        &self,
+        source_id: i64,
+        client: &dyn SourceClient,
+        now: i64,
+    ) -> Result<bool> {
+        let key = format!("{GUIDE_META_KEY_PREFIX}{source_id}");
+        let prev: Option<GuideMetaState> = self
+            .store
+            .kv_get(&key)
+            .await?
+            .and_then(|(v, _)| serde_json::from_str(&v).ok())
+            .filter(|p: &GuideMetaState| now - p.ingested_at < GUIDE_REINGEST_SECS);
+        let Some(feed) = client
+            .guide_meta_feed(prev.as_ref().map(|p| &p.validators))
+            .await?
+        else {
+            return Ok(false);
+        };
+        let Some(file) = feed.file else {
+            return Ok(false); // 304: what is stored is current
+        };
+        let days = refresh::max_catchup_days(&self.store, source_id).await?;
+        let tz = refresh::parse_tz(self.store.source(source_id).await?.server_tz.as_deref());
+        let report = crate::xmltv::ingest::ingest_meta_by_number(
+            &self.store,
+            source_id,
+            file.path().to_path_buf(),
+            tz,
+            epg::retention_cutoff(now, days),
+        )
+        .await?;
+        tracing::info!(
+            parsed = report.parsed,
+            rows = report.rows,
+            unmatched = report.unmatched,
+            "guide categories stored"
+        );
+        if !report.truncated {
+            let state = GuideMetaState {
+                validators: feed.validators,
+                ingested_at: now,
+            };
+            self.store
+                .kv_set(&key, &serde_json::to_string(&state)?, now)
+                .await?;
+        }
+        Ok(report.rows > 0)
     }
 
     /// Light guide refresh between full syncs: re-fetch only the visible window (now - 2 h ..
@@ -1371,6 +1440,16 @@ impl Service {
         self.secrets.clone()
     }
 
+    /// Whether any stored guide programme has categories, so the guide settings can say why
+    /// nothing is coloured when the sources provide none.
+    pub async fn guide_has_categories(&self) -> Result<bool> {
+        Ok(sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM programme_meta WHERE categories IS NOT NULL)",
+        )
+        .fetch_one(self.store.pool())
+        .await?)
+    }
+
     /// Machine-local settings (non-secret), persisted in SQLite. Defaults cover the fields core
     /// knows; the UI owns the rest and they round-trip verbatim.
     pub async fn get_settings(&self) -> Result<SettingsDto> {
@@ -1391,6 +1470,8 @@ impl Service {
             Value::Object(m) => m,
             _ => Self::default_settings(),
         };
+        // Genre buckets are classified in core: guide views must refetch.
+        let guide_changed = patch.contains_key("guide");
         for (k, v) in patch {
             if k == "liveBufferSecs" {
                 let n = v
@@ -1417,6 +1498,15 @@ impl Service {
         let was = self
             .auto_refresh_secs
             .swap(prefs.interval_secs, std::sync::atomic::Ordering::Relaxed);
+        if guide_changed {
+            self.emit(Event::CatalogUpdated(CatalogUpdated {
+                scope: CatalogChange::Guide,
+                source_id: 0,
+                channels: 0,
+                groups: 0,
+                programmes: 0,
+            }));
+        }
         if (was > 0) != (prefs.interval_secs > 0) {
             // Turning auto refresh on/off changes whether old data shows as stale.
             self.emit(Event::CatalogUpdated(CatalogUpdated {
@@ -1540,7 +1630,7 @@ impl Service {
                 flat.extend(nn.now.iter().chain(nn.next.iter()).map(ProgrammeDto::from));
             }
         }
-        self.mark_scheduled(&mut flat).await?;
+        self.decorate_programmes(&mut flat).await?;
         let marked: HashMap<(i64, i64), ProgrammeDto> = flat
             .into_iter()
             .map(|p| ((p.channel_id, p.start_utc), p))
@@ -1634,7 +1724,7 @@ impl Service {
             })
             .collect();
         let mut flat: Vec<ProgrammeDto> = programmes.iter().map(|h| h.programme.clone()).collect();
-        self.mark_scheduled(&mut flat).await?;
+        self.decorate_programmes(&mut flat).await?;
         for (h, p) in programmes.iter_mut().zip(flat) {
             h.programme = p;
         }
@@ -1735,20 +1825,18 @@ impl Service {
         )
         .await?;
         let mut out: Vec<ProgrammeDto> = rows.iter().map(Into::into).collect();
-        self.mark_scheduled(&mut out).await?;
+        self.decorate_programmes(&mut out).await?;
         Ok(out)
     }
 
     async fn programme_dto(&self, channel_id: i64, start_utc: i64) -> Result<Option<ProgrammeDto>> {
-        let row: Option<crate::store::ProgrammeRow> = sqlx::query_as(
-            "SELECT channel_id, start_utc, end_utc, ext_id, title, subtitle, description, season, episode, flags, icon
-             FROM programme WHERE channel_id = ? AND start_utc = ?",
-        )
-        .bind(channel_id)
-        .bind(start_utc)
-        .fetch_optional(self.store.pool())
-        .await?;
-        Ok(row.as_ref().map(Into::into))
+        let Some(row) = self.store.programme_row(channel_id, start_utc).await? else {
+            return Ok(None);
+        };
+        let mut dto = [ProgrammeDto::from(&row)];
+        self.decorate_programmes(&mut dto).await?;
+        let [dto] = dto;
+        Ok(Some(dto))
     }
 
     /// Home screen: continue watching, favourites, what is on now per favourite, recents. Every
@@ -2250,7 +2338,7 @@ impl Service {
     /// Archive playback of a programme (`ProgrammeDto::id`). Times come from the programme row.
     pub async fn play_catchup(&self, programme_id: &str) -> Result<CatchupPlay> {
         let (channel_id, start) = parse_programme_id(programme_id)
-            .ok_or_else(|| AppError::local("That programme is not valid."))?;
+            .ok_or_else(|| AppError::local("That program is not valid."))?;
         let ch = self
             .store
             .channel(channel_id)

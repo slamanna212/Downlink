@@ -4,7 +4,7 @@ Status: Accepted (plan decision D11). Loader built; `tools/mpv/linux.sh` is impl
 
 ## Context
 
-Playback correctness depends on exact mpv behaviour (options, render API, FFmpeg version). A system libmpv varies by distro and
+Playback correctness depends on exact mpv behavior (options, render API, FFmpeg version). A system libmpv varies by distro and
 version, may lack features, and would mean users debug a different player than the one tested.
 
 ## Decision
@@ -14,7 +14,7 @@ universal app carries fat `libmpv.dylib` plus dependents in `Contents/Frameworks
 AppImage carries a `.so` set in `usr/lib/` with `rpath=$ORIGIN/../lib`; `.deb` and `.rpm` carry a private copy in
 `/usr/lib/downlink/mpv/` with no `Depends: libmpv2`. Linux libs are collected in a pinned build container (Ubuntu 22.04 glibc
 baseline). Load order: bundled, then `DOWNLINK_MPV_PATH` (developer escape hatch), then the system library, logged loudly as
-unsupported. Release artefacts never load a system libmpv (CLAUDE.md rule 14). CI runs each artefact on a clean machine with no mpv
+unsupported. Release artifacts never load a system libmpv (CLAUDE.md rule 14). CI runs each artifact on a clean machine with no mpv
 and plays a fixture stream to first frame.
 
 ## Consequences
@@ -25,7 +25,7 @@ and plays a fixture stream to first frame.
 
 ## What would change it
 
-A licence decision that forbids GPL mpv (a permissive licence needs an LGPL build and loses mpv's X11 output), or installer size
+A license decision that forbids GPL mpv (a permissive license needs an LGPL build and loses mpv's X11 output), or installer size
 becoming unacceptable.
 
 ## Implementation notes (2026-11)

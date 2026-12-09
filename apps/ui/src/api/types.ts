@@ -98,8 +98,40 @@ export interface Programme {
   isLive: boolean;
   isPremiere: boolean;
   isFinale: boolean;
+  /** Previously shown, and neither new nor a premiere. */
+  isRepeat: boolean;
+  /** The last airing. */
+  isLastChance: boolean;
+  /** Content rating as broadcast (`TV-14`), when the guide has one. */
+  rating: string | null;
+  /** Raw guide categories in feed order; omitted when there are none. */
+  categories?: string[];
+  /** Genre bucket chosen by core from the categories and the guide settings. */
+  genre: Genre | null;
   /** Scheduled for recording. */
   isScheduled: boolean;
+}
+
+/** Guide genre buckets. Keys match core's `catalog::genre::Genre::key` and the `--dl-genre-*` tokens. */
+export type Genre = 'sports' | 'movie' | 'kids' | 'news' | 'documentary' | 'educational' | 'reality' | 'music' | 'scifi' | 'drama' | 'comedy';
+
+/** Programme badges the guide settings can turn off. */
+export type GuideBadge = 'live' | 'new' | 'premiere' | 'finale' | 'lastChance' | 'repeat';
+
+export interface GenrePref {
+  enabled?: boolean;
+  /** Another genre's colour to paint this one with; missing = its own. */
+  color?: Genre;
+}
+
+/** `settings.guide`. Every field is optional; `lib/guidePrefs.ts` fills the defaults. Core reads
+ *  `genres.*.enabled` and `genreRules` to classify. */
+export interface GuideSettings {
+  showBadges?: boolean;
+  badges?: Partial<Record<GuideBadge, boolean>>;
+  categoryColors?: boolean;
+  genres?: Partial<Record<Genre, GenrePref>>;
+  genreRules?: { match: string; genre: Genre }[];
 }
 
 export interface NowNext {
@@ -310,6 +342,8 @@ export interface AppSettings {
   autoRefreshHours?: number;
   /** Background refreshes may run while something is playing (default on). */
   refreshDuringPlayback?: boolean;
+  /** Guide badges and genre colours. */
+  guide?: GuideSettings;
 }
 
 /** Graphics features the player can use on this machine. */

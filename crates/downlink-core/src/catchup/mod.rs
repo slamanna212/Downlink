@@ -56,7 +56,7 @@ async fn programme_row(store: &Store, channel_id: i64, start_utc: i64) -> Result
     .bind(start_utc)
     .fetch_optional(store.pool())
     .await?
-    .ok_or_else(|| AppError::local("That programme is no longer in the guide."))
+    .ok_or_else(|| AppError::local("That program is no longer in the guide."))
 }
 
 /// Play a past programme from the archive. `now` is injected for testability.
@@ -80,7 +80,7 @@ pub async fn play_catchup(
     }
     let row = programme_row(store, channel_id, programme_start_utc).await?;
     if row.start_utc > now {
-        return Err(AppError::stream("This programme has not started yet."));
+        return Err(AppError::stream("This program has not started yet."));
     }
     let key = ChannelKey::from_row(&ch);
     let plan = client

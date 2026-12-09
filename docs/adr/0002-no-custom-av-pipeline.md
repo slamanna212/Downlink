@@ -20,13 +20,13 @@ All playback goes through libmpv. We pin an mpv build, track upstream, never for
 
 ## What would change it
 
-mpv cannot play a class of streams we must support, or its licence or embedding model blocks a platform. Even then the answer is
+mpv cannot play a class of streams we must support, or its license or embedding model blocks a platform. Even then the answer is
 first a patched, pinned mpv build, not a bespoke pipeline.
 
 ## Implementation notes (2026-11)
 
 - Built: `downlink-player` with runtime libmpv loading, options, a state machine and a retry policy.
-- M0 found options that must be set to honour the project's network rules: `ytdl=no` and `load-scripts=no`. mpv's `ytdl_hook`
+- M0 found options that must be set to honor the project's network rules: `ytdl=no` and `load-scripts=no`. mpv's `ytdl_hook`
   re-requests a URL through yt-dlp after a failed open, which breaks the "no stream request except a real play" rule and leaks the URL.
 - Per-file `http-header-fields` are forwarded by mpv across redirects, so redirect-profile channels are resolved in Rust and mpv is
   given the `Location` URL without headers (M0 negative control confirmed the leak when mpv follows the redirect itself).

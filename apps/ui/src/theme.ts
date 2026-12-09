@@ -148,7 +148,27 @@ export const cssVariablesResolver: CSSVariablesResolver = () => ({
     '--dl-hover': 'rgb(255 255 255 / 0.06)',
     '--dl-pressed': 'rgb(255 255 255 / 0.10)',
     '--dl-focus-wash': 'rgb(255 255 255 / 0.04)',
-    '--dl-outline-badge': 'rgb(255 255 255 / 0.18)', // outline badges (NEW/HD/4K/RADIO)
+    '--dl-outline-badge': 'rgb(255 255 255 / 0.18)', // outline badges (HD/4K/RADIO/rating)
+    // programme badges (DESIGN §7): one hue per meaning, 14% tint + light text
+    '--dl-badge-new': '#38BDF8',                       // NEW (sky; never the ok green)
+    '--dl-badge-new-text': '#8AD8FB',
+    '--dl-badge-new-tint': 'rgb(56 189 248 / 0.14)',
+    '--dl-badge-event': '#E879F9',                     // PREMIERE / FINALE / LAST CHANCE (fuchsia)
+    '--dl-badge-event-text': '#F3B5FB',
+    '--dl-badge-event-tint': 'rgb(232 121 249 / 0.14)',
+    // guide genre buckets (DESIGN §7 Guide): block stripe + 6/10/18% wash, chip tint. Never red, green or
+    // amber (status) and never Iris (accent). Keys match `catalog::genre::Genre::key` in core.
+    '--dl-genre-sports': '#4C8DF6',
+    '--dl-genre-movie': '#C77DEB',
+    '--dl-genre-kids': '#B6D84C',
+    '--dl-genre-news': '#8FA6C4',
+    '--dl-genre-documentary': '#B58863',
+    '--dl-genre-educational': '#3FC1D9',
+    '--dl-genre-reality': '#F07FA8',
+    '--dl-genre-music': '#F59A62',
+    '--dl-genre-scifi': '#6C7BDB',
+    '--dl-genre-drama': '#5FA8A0',
+    '--dl-genre-comedy': '#E6D35C',
     '--dl-focus-ring': focusRing,
     '--dl-focus-ring-tv': focusRingTv,
     '--dl-focus-ring-video': focusRingVideo,

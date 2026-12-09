@@ -162,7 +162,7 @@ fn charge_download(remaining: &mut u64, len: u64) -> Result<()> {
 }
 
 /// Stream a successful response body to a temporary file.
-async fn download(mut resp: reqwest::Response, remaining: &mut u64) -> Result<Fetched> {
+pub(crate) async fn download(mut resp: reqwest::Response, remaining: &mut u64) -> Result<Fetched> {
     let status = resp.status();
     if !status.is_success() {
         return Err(AppError::from_status(
@@ -204,39 +204,58 @@ impl Fetcher for HttpFetcher {
     }
 
     async fn fetch_if_changed(&self, url: &str, prev: Option<&Validators>) -> Result<Conditional> {
-        use reqwest::header::{ETAG, IF_MODIFIED_SINCE, IF_NONE_MATCH, LAST_MODIFIED};
         let hash = url_hash(url);
-        let mut req = self.get(url)?;
-        if let Some(p) = prev.filter(|p| p.url_hash == hash) {
-            if let Some(e) = &p.etag {
-                req = req.header(IF_NONE_MATCH, e);
-            }
-            if let Some(m) = &p.last_modified {
-                req = req.header(IF_MODIFIED_SINCE, m);
-            }
-        }
+        let req = with_validators(self.get(url)?, url, prev);
         let resp = req.send().await?;
-        if resp.status() == reqwest::StatusCode::NOT_MODIFIED {
-            return Ok(Conditional::NotModified);
-        }
-        let header = |n| {
-            resp.headers()
-                .get(n)
-                .and_then(|v| v.to_str().ok())
-                .map(str::to_owned)
-        };
-        let validators = Validators {
-            url_hash: hash,
-            etag: header(ETAG),
-            last_modified: header(LAST_MODIFIED),
-        };
-        // Only guide feeds (XMLTV) are fetched conditionally; they get the larger guide cap.
-        let mut remaining = crate::util::MAX_GUIDE_FILE_BYTES;
-        Ok(Conditional::Fetched(
-            download(resp, &mut remaining).await?,
-            validators,
-        ))
+        conditional_guide(resp, hash).await
     }
+}
+
+/// Add `If-None-Match` / `If-Modified-Since` from `prev` when it was for this URL.
+pub(crate) fn with_validators(
+    mut req: reqwest::RequestBuilder,
+    url: &str,
+    prev: Option<&Validators>,
+) -> reqwest::RequestBuilder {
+    use reqwest::header::{IF_MODIFIED_SINCE, IF_NONE_MATCH};
+    if let Some(p) = prev.filter(|p| p.url_hash == url_hash(url)) {
+        if let Some(e) = &p.etag {
+            req = req.header(IF_NONE_MATCH, e);
+        }
+        if let Some(m) = &p.last_modified {
+            req = req.header(IF_MODIFIED_SINCE, m);
+        }
+    }
+    req
+}
+
+/// A conditional guide response: 304, or the body downloaded under the guide cap with the
+/// validators to send next time.
+pub(crate) async fn conditional_guide(
+    resp: reqwest::Response,
+    url_hash: String,
+) -> Result<Conditional> {
+    use reqwest::header::{ETAG, LAST_MODIFIED};
+    if resp.status() == reqwest::StatusCode::NOT_MODIFIED {
+        return Ok(Conditional::NotModified);
+    }
+    let header = |n| {
+        resp.headers()
+            .get(n)
+            .and_then(|v| v.to_str().ok())
+            .map(str::to_owned)
+    };
+    let validators = Validators {
+        url_hash,
+        etag: header(ETAG),
+        last_modified: header(LAST_MODIFIED),
+    };
+    // Only guide feeds (XMLTV) are fetched conditionally; they get the larger guide cap.
+    let mut remaining = crate::util::MAX_GUIDE_FILE_BYTES;
+    Ok(Conditional::Fetched(
+        download(resp, &mut remaining).await?,
+        validators,
+    ))
 }
 
 /// Parse a file (gzip/xz sniffed) on the blocking pool.

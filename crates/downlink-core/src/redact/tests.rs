@@ -310,3 +310,21 @@ fn news_feed_url_shapes_redact() {
         "https://news.example/rss?section=world&format=atom"
     );
 }
+
+#[test]
+fn dispatcharr_output_epg_shapes_redact() {
+    // The guide-categories feed is fetched with header auth, but a reverse proxy or a
+    // user-typed address can put credentials in the URL; error text may echo it.
+    for s in [
+        "error sending request for url (https://alice:hunter2@d.test/output/epg)",
+        "https://d.test/output/epg?api_key=hunter2",
+        "https://d.test/output/epg?tvg_id_source=tvg_id&token=hunter2",
+    ] {
+        let out = clean(s);
+        assert!(!out.contains("hunter2"), "{s} -> {out}");
+    }
+    assert_eq!(
+        clean("https://d.test/output/epg?tvg_id_source=tvg_id"),
+        "https://d.test/output/epg?tvg_id_source=tvg_id"
+    );
+}

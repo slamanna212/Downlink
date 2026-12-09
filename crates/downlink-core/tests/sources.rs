@@ -339,6 +339,7 @@ async fn m3u_catchup_template_path_has_no_session_and_uses_the_programme_row() {
             episode: None,
             flags: 0,
             icon: None,
+            ..Default::default()
         }])
         .await
         .unwrap();
@@ -467,6 +468,7 @@ async fn xtream_add_sync_play_and_timeshift_catchup() {
             episode: None,
             flags: 0,
             icon: None,
+            ..Default::default()
         }])
         .await
         .unwrap();
@@ -750,6 +752,7 @@ async fn credentialed_playlist_is_templated_in_sqlite_and_resolved_from_the_keyc
             episode: None,
             flags: 0,
             icon: None,
+            ..Default::default()
         }])
         .await
         .unwrap();
@@ -933,6 +936,7 @@ http://iptv.test/live/testuser/testpass/4.ts\n";
                 episode: None,
                 flags: 0,
                 icon: None,
+                ..Default::default()
             }])
             .await
             .unwrap();

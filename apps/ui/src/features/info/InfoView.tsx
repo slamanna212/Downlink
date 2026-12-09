@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import { IconBrandYoutube, IconExternalLink, IconX } from '@tabler/icons-react';
-import type { Crew, MediaDetails, Person } from '../../api/types';
+import type { Crew, Genre, MediaDetails, Person } from '../../api/types';
+import { GenreChip } from '../../components/GenreChip/GenreChip';
+import { DEFAULT_GUIDE_PREFS, programmeBadges, programmeColor, type GuidePrefs } from '../../lib/guidePrefs';
 import { ChannelLogo } from '../../components/ChannelLogo/ChannelLogo';
 import { DLButton } from '../../components/DLButton/DLButton';
 import { DLIconButton } from '../../components/DLIconButton/DLIconButton';
@@ -26,6 +28,11 @@ export interface InfoBase {
   isLive: boolean;
   isPremiere: boolean;
   isFinale: boolean;
+  /** Guide flags and metadata (programmes only). */
+  isRepeat?: boolean;
+  isLastChance?: boolean;
+  rating?: string | null;
+  genre?: Genre | null;
 }
 
 export type InfoTimeState = 'now' | 'past-archive' | 'past-none' | 'future';
@@ -47,6 +54,8 @@ export interface InfoViewProps {
   actions?: ReactNode;
   /** Opens an external page (trailer, TMDB) in the browser. */
   onOpenLink: (url: string) => void;
+  /** Badge and genre-colour settings (defaults when omitted). */
+  prefs?: GuidePrefs;
 }
 
 let regionNames: Intl.DisplayNames | null | undefined;
@@ -185,7 +194,7 @@ function LoadingLines() {
  * The details view: an artwork hero with the episode slate, then badges, actions, the prose and a
  * facts column. Pure: everything comes in as props (the modal wires data and actions).
  */
-export function InfoView({ base, details, loading, error, onRetry, onClose, slot, channel, timeState, recording, now, actions, onOpenLink }: InfoViewProps) {
+export function InfoView({ base, details, loading, error, onRetry, onClose, slot, channel, timeState, recording, now, actions, onOpenLink, prefs = DEFAULT_GUIDE_PREFS }: InfoViewProps) {
   const d = details ?? null;
   const title = d?.title || base.title;
   const season = d?.season ?? base.season;
@@ -202,15 +211,19 @@ export function InfoView({ base, details, loading, error, onRetry, onClose, slot
   const isPremiere = d?.isPremiere ?? base.isPremiere;
   const isFinale = d?.isFinale ?? base.isFinale;
 
+  const isRepeat = (d?.isRepeat ?? false) || (base.isRepeat ?? false);
+  const certification = d?.certification ?? base.rating ?? null;
+  const genreColor = base.genre ? programmeColor({ genre: base.genre }, prefs) : undefined;
+
   const badges: ReactNode[] = [];
-  if (timeState === 'now' || isLive) badges.push(<StatusBadge key="live" kind="live" />);
+  // Airing now is LIVE whatever the badge settings say; the live-event flag follows them.
+  const flags = programmeBadges({ isLive, isNew, isPremiere, isFinale, isLastChance: base.isLastChance ?? false, isRepeat }, prefs, { live: timeState !== 'now' });
+  if (timeState === 'now') badges.push(<StatusBadge key="live" kind="live" />);
   if (timeState === 'past-archive') badges.push(<StatusBadge key="cu" kind="catchup" />);
   if (recording) badges.push(<StatusBadge key="rec" kind="rec" />);
-  if (isPremiere) badges.push(<StatusBadge key="pr" kind="premiere" />);
-  if (isFinale) badges.push(<StatusBadge key="fi" kind="finale" />);
-  if (isNew) badges.push(<StatusBadge key="new" kind="new" />);
-  else if (d?.isRepeat) badges.push(<StatusBadge key="rep" kind="repeat" />);
-  if (d?.certification) badges.push(<StatusBadge key="cert" kind="cert" label={d.certification} />);
+  for (const b of flags) badges.push(<StatusBadge key={b} kind={b} />);
+  if (base.genre && genreColor) badges.push(<GenreChip key="genre" genre={base.genre} color={genreColor} />);
+  if (certification) badges.push(<StatusBadge key="cert" kind="cert" label={certification} />);
   if (q) badges.push(<StatusBadge key="q" kind={q} />);
 
   return (

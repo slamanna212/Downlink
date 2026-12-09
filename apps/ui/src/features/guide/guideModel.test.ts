@@ -9,7 +9,7 @@ const NOW = 1_000_000;
 const g: Geometry = { rangeStart: NOW - 86400, rangeEnd: NOW + 86400, pps: ppsFor(1180, 180, 3), colW: 180, headerH: 40, rowH: 64 };
 const prog = (id: string, ch: number, s: number, e: number): Programme => ({
   id, channelId: ch, startUtc: s, endUtc: e, title: id, subtitle: null, description: null, season: null, episode: null,
-  isNew: false, isLive: false, isPremiere: false, isFinale: false, isScheduled: false,
+  isNew: false, isLive: false, isPremiere: false, isFinale: false, isRepeat: false, isLastChance: false, rating: null, genre: null, isScheduled: false,
 });
 const chan = (over: Partial<Channel> = {}): Channel => ({
   id: 1, sourceId: 1, uuid: null, number: 1, name: 'A', groupId: 1, logo: null, quality: null, isCatchup: true, catchupDays: 7,

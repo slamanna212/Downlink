@@ -89,6 +89,7 @@ export interface Commands {
   get_diagnostics: { args: Record<string, never>; result: Diagnostics };
   set_debug_logging: { args: { enabled: boolean }; result: null };
   get_settings: { args: Record<string, never>; result: AppSettings };
+  guide_has_categories: { args: Record<string, never>; result: boolean };
   set_settings: { args: { patch: Partial<AppSettings> }; result: AppSettings };
   set_video_bounds: { args: VideoBounds & { seq?: number }; result: null };
   set_fullscreen: { args: { enabled: boolean }; result: null };

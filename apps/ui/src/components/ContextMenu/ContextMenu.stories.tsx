@@ -16,7 +16,7 @@ function Demo({ favourite, disabled }: { favourite: boolean; disabled?: boolean 
       Right-click anywhere in this box.
       <ContextMenu opened={pos != null} x={pos?.x ?? 0} y={pos?.y ?? 0} onClose={() => setPos(null)}>
         <Menu.Item leftSection={<Icon icon={IconStar} size={16} />} disabled={disabled}>
-          {favourite ? 'Remove from favourites' : 'Add to favourites'}
+          {favourite ? 'Remove from favorites' : 'Add to favorites'}
         </Menu.Item>
       </ContextMenu>
     </div>

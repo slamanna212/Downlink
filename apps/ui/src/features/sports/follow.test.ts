@@ -37,7 +37,7 @@ const channel = (id: number): Channel => ({
 });
 const programme = (channelId: number, start: number, end: number): Programme => ({
   id: `${channelId}:${start}`, channelId, startUtc: start, endUtc: end, title: 'Game', subtitle: null, description: null,
-  season: null, episode: null, isNew: false, isLive: true, isPremiere: false, isFinale: false, isScheduled: false,
+  season: null, episode: null, isNew: false, isLive: true, isPremiere: false, isFinale: false, isRepeat: false, isLastChance: false, rating: null, genre: null, isScheduled: false,
 });
 const match = (id: number, start: number | null, end: number | null, extra: Partial<SportsMatch> = {}): SportsMatch => ({
   channel: channel(id), programme: start != null && end != null ? programme(id, start, end) : null, league: 'nfl', leagueName: 'NFL',

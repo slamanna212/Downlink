@@ -10,6 +10,12 @@ pub async fn get_settings(state: State<'_, AppState>) -> CmdResult<Value> {
     state.svc().await?.get_settings().await
 }
 
+/// Whether the guide has any programme categories (for the guide settings hint).
+#[tauri::command]
+pub async fn guide_has_categories(state: State<'_, AppState>) -> CmdResult<bool> {
+    state.svc().await?.guide_has_categories().await
+}
+
 /// Persist the patch, then apply it: player preferences and the log level.
 #[tauri::command]
 pub async fn set_settings(state: State<'_, AppState>, patch: Value) -> CmdResult<Value> {

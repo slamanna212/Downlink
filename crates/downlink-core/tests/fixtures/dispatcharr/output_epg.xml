@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Synthetic Dispatcharr /output/epg: channel ids are channel numbers, not the grid's tvg_ids. -->
+<tv>
+  <channel id="1"><display-name>Channel One HD</display-name></channel>
+  <channel id="2.5"><display-name>Channel Two</display-name></channel>
+  <channel id="99"><display-name>Not In Lineup</display-name></channel>
+  <programme start="20250101100000 +0000" stop="20250101110000 +0000" channel="1">
+    <title>Morning Show</title>
+    <category>Series</category>
+    <category>News</category>
+  </programme>
+  <programme start="20250101110000 +0000" stop="20250101123000 +0000" channel="1">
+    <title>Midday News</title>
+  </programme>
+  <programme start="20250101103000 +0000" stop="20250101113000 +0000" channel="2.5">
+    <title>Channel Two Film</title>
+    <category>Movie</category>
+    <category>Comedy</category>
+    <rating system="VCHIP"><value>TV-PG</value></rating>
+    <previously-shown />
+  </programme>
+  <programme start="20250101100000 +0000" stop="20250101110000 +0000" channel="99">
+    <title>Elsewhere</title>
+    <category>Sports</category>
+  </programme>
+  <programme start="20250101100000 +0000" stop="20250101110000 +0000" channel="one.test">
+    <title>Keyed By Tvg Id</title>
+    <category>Sports</category>
+  </programme>
+</tv>

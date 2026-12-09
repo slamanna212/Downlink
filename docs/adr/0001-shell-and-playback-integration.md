@@ -45,5 +45,5 @@ unchanged). An external mpv process stays only as the X11 emergency fallback.
 - WebKitGTK fires no `requestAnimationFrame` while the compositor treats the window as hidden, so bounds reporting keeps a short
   timeout fallback beside the single-rAF debounce.
 - mpv requires `LC_NUMERIC=C` and GTK resets it, so the engine forces it at construction.
-- `vo=gpu-next` is not available through the render API in mpv 0.40.0 (it fails to initialise and aborts). Render-API platforms use
+- `vo=gpu-next` is not available through the render API in mpv 0.40.0 (it fails to initialize and aborts). Render-API platforms use
   `vo=libmpv`; only Windows can use `gpu-next` with `--wid`. See ADR-0002 for the HDR consequence.

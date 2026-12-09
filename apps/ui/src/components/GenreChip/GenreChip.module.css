@@ -1,0 +1,24 @@
+/* Genre chip (DESIGN §7): the genre's 14% tint and a light mix of its hue. The chip is the guide's
+   color legend. Badge metrics, but sentence case: it names a bucket, it is not a status. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  height: 20px;
+  padding: 0 var(--mantine-spacing-sm);
+  border-radius: var(--mantine-radius-sm);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  background: color-mix(in srgb, var(--g) 14%, transparent);
+  color: color-mix(in srgb, var(--g) 55%, var(--dl-text));
+}
+
+.swatch {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--g);
+  flex: none;
+}

@@ -17,7 +17,7 @@
   gap: var(--mantine-spacing-xs);
 }
 
-/* LIVE / REC: live tint + dot. Text colour is the approved live-text pair. */
+/* LIVE / REC: live tint + dot. Text color is the approved live-text pair. */
 .live {
   background: var(--dl-live-tint);
   color: var(--dl-live-text);
@@ -29,7 +29,19 @@
   color: var(--dl-accent-text);
 }
 
-/* NEW / HD / 4K / RADIO: outline, hairline 18% */
+/* NEW: sky tint 14% + light text */
+.new {
+  background: var(--dl-badge-new-tint);
+  color: var(--dl-badge-new-text);
+}
+
+/* PREMIERE / FINALE / LAST CHANCE (special airings): fuchsia tint 14% + light text */
+.event {
+  background: var(--dl-badge-event-tint);
+  color: var(--dl-badge-event-text);
+}
+
+/* HD / 4K / RADIO / content rating: outline, hairline 18% (technical facts stay quiet) */
 .outline {
   border-color: var(--dl-outline-badge);
   color: var(--dl-text-2);

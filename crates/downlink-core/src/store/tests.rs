@@ -200,6 +200,7 @@ async fn programmes_upsert_window_prune() {
         episode: None,
         flags: 0,
         icon: None,
+        ..Default::default()
     };
     store
         .upsert_programmes(&[mk(100, 200, "A"), mk(200, 300, "B")])
@@ -224,6 +225,73 @@ async fn programmes_upsert_window_prune() {
     store.upsert_programmes(&[mk(100, 200, "A")]).await.unwrap();
     assert_eq!(store.prune_programmes(150).await.unwrap(), 0);
     assert_eq!(store.prune_programmes(250).await.unwrap(), 1);
+}
+
+#[tokio::test]
+async fn programme_meta_joins_survives_rewrites_and_prunes() {
+    let (store, src, groups) = seeded().await;
+    store
+        .sync_channels(src.id, &[ch("1", "Channel One", 1.0)], &groups)
+        .await
+        .unwrap();
+    let cid = store.channel_by_ext(src.id, "1").await.unwrap().unwrap().id;
+    let row = |end: i64, cats: Option<&str>| ProgrammeRow {
+        channel_id: cid,
+        start_utc: 100,
+        end_utc: end,
+        title: Some("A".into()),
+        categories: cats.map(str::to_owned),
+        meta_flags: cats.map(|_| crate::source::flags::REPEAT),
+        ..Default::default()
+    };
+    // A feed with metadata writes it alongside the programme.
+    store
+        .upsert_programmes(&[row(200, Some("News\u{1F}Talk"))])
+        .await
+        .unwrap();
+    let got = store.programme_row(cid, 100).await.unwrap().unwrap();
+    assert_eq!(
+        super::split_categories(got.categories.as_deref()),
+        ["News", "Talk"]
+    );
+    assert_eq!(got.meta_flags, Some(crate::source::flags::REPEAT));
+    // A guide without metadata rewrites the programme: what was stored stays.
+    store.upsert_programmes(&[row(200, None)]).await.unwrap();
+    let got = store.programme_row(cid, 100).await.unwrap().unwrap();
+    assert!(got.categories.is_some());
+    // A different programme at the same start (new end) does not inherit it.
+    store.upsert_programmes(&[row(250, None)]).await.unwrap();
+    let got = store.programme_row(cid, 100).await.unwrap().unwrap();
+    assert_eq!((got.categories, got.meta_flags), (None, None));
+    // Empty metadata rows are never stored; pruning drops the rest.
+    assert_eq!(
+        store
+            .upsert_programme_meta(&[super::ProgrammeMetaRow {
+                channel_id: cid,
+                start_utc: 400,
+                end_utc: 500,
+                ..Default::default()
+            }])
+            .await
+            .unwrap(),
+        0
+    );
+    store.prune_programmes(1_000).await.unwrap();
+    let n: i64 = sqlx::query_scalar("SELECT count(*) FROM programme_meta")
+        .fetch_one(store.pool())
+        .await
+        .unwrap();
+    assert_eq!(n, 0);
+}
+
+#[test]
+fn categories_join_dedupes_and_caps() {
+    assert_eq!(super::join_categories::<&str>(&[]), None);
+    assert_eq!(super::join_categories(&[" ", ""]), None);
+    let j = super::join_categories(&["News", "news", " Talk ", "A", "B", "C", "D", "E", "F", "G"]);
+    let parts = super::split_categories(j.as_deref());
+    assert_eq!(parts.len(), super::programmes::MAX_CATEGORIES);
+    assert_eq!(&parts[..2], ["News", "Talk"]);
 }
 
 #[tokio::test]
@@ -490,6 +558,7 @@ async fn programme_search_indexes_the_opening_of_long_descriptions() {
         episode: None,
         flags: 0,
         icon: None,
+        ..Default::default()
     };
     let hits = |q: &'static str| {
         let store = store.clone();

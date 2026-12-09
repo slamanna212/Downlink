@@ -165,12 +165,25 @@ pub struct ProgrammeDto {
     pub is_live: bool,
     pub is_premiere: bool,
     pub is_finale: bool,
+    /// Previously shown, and neither new nor a premiere.
+    pub is_repeat: bool,
+    /// The last airing (XMLTV `<last-chance>`).
+    pub is_last_chance: bool,
+    /// Content rating (e.g. `TV-14`), when the guide has one.
+    pub rating: Option<String>,
+    /// Raw guide categories, feed order.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub categories: Vec<String>,
+    /// Genre bucket key (`catalog::genre::Genre::key`), from the categories and the user's guide
+    /// settings. Filled by the service, not by `From<&ProgrammeRow>`.
+    pub genre: Option<String>,
     /// Scheduled for recording (DVR is not built yet).
     pub is_scheduled: bool,
 }
 
 impl From<&ProgrammeRow> for ProgrammeDto {
     fn from(p: &ProgrammeRow) -> Self {
+        let meta = p.meta_flags.unwrap_or(0);
         Self {
             id: format!("{}:{}", p.channel_id, p.start_utc),
             channel_id: p.channel_id,
@@ -185,6 +198,11 @@ impl From<&ProgrammeRow> for ProgrammeDto {
             is_live: p.flags & flags::LIVE != 0,
             is_premiere: p.flags & flags::PREMIERE != 0,
             is_finale: p.flags & flags::FINALE != 0,
+            is_repeat: meta & flags::REPEAT != 0 && p.flags & (flags::NEW | flags::PREMIERE) == 0,
+            is_last_chance: meta & flags::LAST_CHANCE != 0,
+            rating: p.rating.clone(),
+            categories: crate::store::split_categories(p.categories.as_deref()),
+            genre: None,
             is_scheduled: false,
         }
     }

@@ -36,6 +36,7 @@ import { notifyError } from '../../components/Notify/notify';
 import { SeekBar } from '../../components/SeekBar/SeekBar';
 import { Timeline, TIMELINE_SPAN_SECONDS } from '../../components/Timeline/Timeline';
 import { StatusBadge } from '../../components/StatusBadge/StatusBadge';
+import { programmeBadges, useGuidePrefs } from '../../lib/guidePrefs';
 import { appendDigit, NUMBER_ENTRY_TIMEOUT_MS } from '../../lib/numberEntry';
 import { goLiveTarget, isBehindLive } from '../../lib/liveEdge';
 import { bucketEpoch, dayLabel, nowEpoch, formatClock, formatDuration, formatRange, minutesLeft, progress } from '../../lib/time';
@@ -196,6 +197,7 @@ function MiniOverlay({ paused, muted, onTogglePause, onToggleMute, onRestore, on
 
 export function PlayerPage() {
   const navigate = useNavigate();
+  const guidePrefs = useGuidePrefs();
   const player = usePlayerStore((s) => s.player);
   const fullscreen = useUiStore((s) => s.fullscreen);
   const mini = useUiStore((s) => s.mini);
@@ -634,9 +636,7 @@ export function PlayerPage() {
                   )}
                   {channel?.quality === '4K' && <StatusBadge kind="4k" />}
                   {(channel?.quality === 'HD' || channel?.quality === 'FHD') && <StatusBadge kind="hd" />}
-                  {!player.title && shownProg?.isPremiere && <StatusBadge kind="premiere" />}
-                  {!player.title && shownProg?.isFinale && <StatusBadge kind="finale" />}
-                  {!player.title && shownProg?.isNew && <StatusBadge kind="new" />}
+                  {!player.title && shownProg && programmeBadges(shownProg, guidePrefs, { live: !live }).map((b) => <StatusBadge key={b} kind={b} />)}
                 </div>
                 <div className={classes.titleRow}>
                   <h1 className={classes.title}>{player.title ?? shownProg?.title ?? (channel ? t('player.noGuide') : '')}</h1>

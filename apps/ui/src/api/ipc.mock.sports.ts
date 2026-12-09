@@ -134,7 +134,8 @@ export function sportsMatchesFor(follow: SportsFollow, channels: Channel[], star
       programme = {
         id: `${ch.id}:${start}`, channelId: ch.id, startUtc: start, endUtc: end, title: f.title, subtitle: f.subtitle ?? null,
         description: 'Synthetic sports listing generated for the mock backend.', season: null, episode: null,
-        isNew: false, isLive: f.live && !f.liveInferred, isPremiere: false, isFinale: false, isScheduled: false,
+        isNew: false, isLive: f.live && !f.liveInferred, isPremiere: false, isFinale: false, isRepeat: false, isLastChance: false,
+        rating: null, categories: ['Sports event'], genre: 'sports', isScheduled: false,
       };
       programmes.set(programme.id, programme);
     }

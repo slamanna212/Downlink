@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Synthetic: categories, ratings, repeat and last-chance flags. -->
+<tv>
+  <channel id="m.test"><display-name>Meta</display-name></channel>
+  <programme start="20260101120000 +0000" stop="20260101130000 +0000" channel="m.test">
+    <title>Many Categories</title>
+    <category lang="en">Series</category>
+    <category lang="en">Sports event</category>
+    <category>  Basketball  </category>
+    <category></category>
+    <category/>
+    <rating system="VCHIP"><value>TV-PG</value></rating>
+    <rating system="MPAA"><value>PG</value></rating>
+    <previously-shown start="20250101" />
+  </programme>
+  <programme start="20260101130000 +0000" stop="20260101140000 +0000" channel="m.test">
+    <title>Last One</title>
+    <rating system="VCHIP"><icon src="https://img.test/r.png" /><value>TV-14</value></rating>
+    <last-chance />
+    <new />
+  </programme>
+  <programme start="20260101140000 +0000" stop="20260101150000 +0000" channel="m.test">
+    <title>Plain</title>
+    <rating system="VCHIP"></rating>
+    <category>Comedy</category>
+  </programme>
+</tv>

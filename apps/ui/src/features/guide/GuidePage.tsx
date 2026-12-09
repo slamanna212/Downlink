@@ -15,6 +15,7 @@ import { SkeletonList } from '../../components/Skeleton/SkeletonRow';
 import { EmptySource } from '../../pages/EmptySource';
 import { TICK_SECONDS, guideNowAnchor, addDays, dayLabel, formatClock, formatDay, nowEpoch, progress, startOfDay } from '../../lib/time';
 import { useNowEpoch } from '../../lib/useNow';
+import { useGuidePrefs, type GuidePrefs } from '../../lib/guidePrefs';
 import { useDLFocusable } from '../../lib/spatial';
 import { useInteractive } from '../../lib/perf';
 import { t } from '../../lib/i18n';
@@ -145,10 +146,11 @@ interface GuideRowProps {
   /** Focused programme id when the focus is in this row, else null (keeps other rows memoised). */
   focusPid: string | null;
   loaded: boolean;
+  prefs: GuidePrefs;
 }
 
 /** One row's blocks. Memoised so a vertical scroll only mounts the rows that scrolled into range. */
-const GuideRow = memo(function GuideRow({ row, ch, list, geo, t0, t1, now, focusPid, loaded }: GuideRowProps) {
+const GuideRow = memo(function GuideRow({ row, ch, list, geo, t0, t1, now, focusPid, loaded, prefs }: GuideRowProps) {
   const y = row * geo.rowH;
   const visible = useMemo(() => sliceRange(list ?? [], t0, t1), [list, t0, t1]);
   if (visible.length === 0)
@@ -176,6 +178,7 @@ const GuideRow = memo(function GuideRow({ row, ch, list, geo, t0, t1, now, focus
             focused={p.id === focusPid}
             tabbable={p.id === focusPid}
             channelName={ch.name}
+            prefs={prefs}
           />
         );
       })}
@@ -202,6 +205,7 @@ export function GuidePage() {
   const density = useUiStore((s) => s.density);
   const showDetail = useDetailStore((s) => s.show);
   const now = useNowEpoch(30_000);
+  const guidePrefs = useGuidePrefs();
   const groups = useGroups();
   const counts = useCounts();
 
@@ -583,6 +587,7 @@ export function GuidePage() {
           now={now}
           focusPid={row === focus.row ? (focusPid ?? null) : null}
           loaded={loadedChunks.has(`${Math.floor(row / CHANNEL_CHUNK)}:${t0Chunk}`)}
+          prefs={guidePrefs}
         />,
       );
     }

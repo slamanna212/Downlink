@@ -7,7 +7,7 @@ CLAUDE.md                              replaces repo CLAUDE.md (adds design rule
 docs/design/DESIGN.md                  the spec Claude Code follows
 docs/design/reference/
   design-language-v1.html              foundations
-  design-language-v2.html              colour, buttons, rules
+  design-language-v2.html              color, buttons, rules
   screens.html                         12 screens incl. multiview
 apps/ui/src/theme.ts                   Mantine 9 theme + CSS variables + type augmentation
 apps/ui/src/styles/Button.module.css   button/action-icon variants and states

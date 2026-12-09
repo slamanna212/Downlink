@@ -11,7 +11,7 @@ const channel = (id: number): Channel => ({
 });
 const programme = (channelId: number, start: number, end: number): Programme => ({
   id: `${channelId}:${start}`, channelId, startUtc: start, endUtc: end, title: 'Game', subtitle: null, description: null,
-  season: null, episode: null, isNew: false, isLive: true, isPremiere: false, isFinale: false, isScheduled: false,
+  season: null, episode: null, isNew: false, isLive: true, isPremiere: false, isFinale: false, isRepeat: false, isLastChance: false, rating: null, genre: null, isScheduled: false,
 });
 /** A game on channel `id`, on air now unless `start` says otherwise. */
 const game = (id: number, extra: Partial<SportsMatch> = {}, start = NOW - H, end = NOW + H): SportsMatch => ({

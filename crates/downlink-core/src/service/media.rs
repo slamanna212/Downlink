@@ -1086,7 +1086,7 @@ impl Service {
     /// Record a programme (`ProgrammeDto::id`): once, or as a series rule for new episodes.
     pub async fn schedule_recording(&self, programme_id: &str, kind: RecordKindArg) -> Result<()> {
         let (channel_id, start) = parse_programme_id(programme_id)
-            .ok_or_else(|| AppError::local("That programme is not valid."))?;
+            .ok_or_else(|| AppError::local("That program is not valid."))?;
         let ch = self
             .store
             .channel(channel_id)
@@ -1096,7 +1096,7 @@ impl Service {
             .store
             .programme_row(channel_id, start)
             .await?
-            .ok_or_else(|| AppError::local("That programme is no longer in the guide."))?;
+            .ok_or_else(|| AppError::local("That program is no longer in the guide."))?;
         let client = self.dvr_client(ch.source_id).await?;
         let req = RecordRequest {
             channel_ext_id: ch.ext_id.clone(),
@@ -1113,7 +1113,7 @@ impl Service {
         match kind {
             RecordKindArg::Once => {
                 if prog.end_utc <= now_utc() {
-                    return Err(AppError::stream("That programme has already finished."));
+                    return Err(AppError::stream("That program has already finished."));
                 }
                 client.schedule_recording(&req).await?;
             }
@@ -1330,7 +1330,16 @@ impl Service {
     }
 
     /// Mark programmes that are scheduled or recording (`isScheduled`).
-    pub(super) async fn mark_scheduled(&self, progs: &mut [ProgrammeDto]) -> Result<()> {
+    /// Fill what a programme row alone cannot say: its genre bucket (from the user's guide
+    /// settings) and whether it is scheduled to record.
+    pub(super) async fn decorate_programmes(&self, progs: &mut [ProgrammeDto]) -> Result<()> {
+        if progs.iter().any(|p| !p.categories.is_empty()) {
+            let rules =
+                crate::catalog::genre::GuideRules::from_settings(&self.get_settings().await?);
+            for p in progs.iter_mut() {
+                p.genre = rules.classify(&p.categories).map(|g| g.key().to_owned());
+            }
+        }
         let set = self.store.scheduled_programmes().await?;
         if set.is_empty() {
             return Ok(());

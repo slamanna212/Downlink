@@ -14,6 +14,8 @@ import { dl } from '../../theme';
 import { DLButton } from '../../components/DLButton/DLButton';
 import { DLIconButton } from '../../components/DLIconButton/DLIconButton';
 import { StatusBadge } from '../../components/StatusBadge/StatusBadge';
+import { GenreChip } from '../../components/GenreChip/GenreChip';
+import { programmeBadges, programmeColor, useGuidePrefs } from '../../lib/guidePrefs';
 import { dayLabel, formatRange, progress } from '../../lib/time';
 import { t } from '../../lib/i18n';
 import { episodeLine } from '../../lib/episode';
@@ -149,6 +151,10 @@ export const GuidePreview = memo(function GuidePreview({ programme, channel, sta
           : null;
   const fallbackTitle = p?.title || title || ch?.name;
   const epLine = p ? episodeLine(p) : null;
+  const prefs = useGuidePrefs();
+  // The airing-now LIVE badge is already on the meta row.
+  const tags = p ? programmeBadges(p, prefs, { live: st !== 'now' }) : [];
+  const genreColor = p ? programmeColor(p, prefs) : undefined;
   return (
     <section className={classes.preview} data-mini={playing || undefined}>
       <div className={classes.heroBack} aria-hidden>
@@ -164,13 +170,14 @@ export const GuidePreview = memo(function GuidePreview({ programme, channel, sta
               <span>{t('guide.metaLine', { number: ch.number ?? '', channel: ch.name, day: dayLabel(p.startUtc), range: formatRange(p.startUtc, p.endUtc) })}</span>
             </div>
             <h2 className={classes.title}>{p.title}</h2>
-            {(epLine || p.isNew || p.isPremiere || p.isFinale || p.isLive) && (
+            {(epLine || tags.length > 0 || genreColor || p.rating) && (
               <div className={classes.epRow}>
                 {epLine && <span className={classes.epLine}>{epLine}</span>}
-                {p.isLive && st !== 'now' && <StatusBadge kind="live" />}
-                {p.isPremiere && <StatusBadge kind="premiere" />}
-                {p.isFinale && <StatusBadge kind="finale" />}
-                {p.isNew && <StatusBadge kind="new" />}
+                {tags.map((b) => (
+                  <StatusBadge key={b} kind={b} />
+                ))}
+                {p.genre && genreColor && <GenreChip genre={p.genre} color={genreColor} />}
+                {p.rating && <StatusBadge kind="cert" label={p.rating} />}
               </div>
             )}
             {p.description && <p className={classes.desc}>{p.description}</p>}

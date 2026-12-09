@@ -18,7 +18,7 @@ collide), UTC integers for every time, FTS5 external-content search (`channel_ft
 
 - One query layer feeds the UI regardless of source kind; the UI branches on `Caps`, never source kind (rule 9).
 - Sync code owns reconciliation, staleness and migrations. Filtering (adult, radio, hidden, DRM) lives only in `catalog/`.
-- Offline behaviour is defined by the offline matrix (§7.7) rather than by whatever a failed request leaves behind.
+- Offline behavior is defined by the offline matrix (§7.7) rather than by whatever a failed request leaves behind.
 - Dwell prefetch is SQLite-only: warming data never touches a stream endpoint.
 
 ## What would change it
@@ -34,4 +34,4 @@ push feed that makes mirroring redundant.
   episode lists and VOD details are lazy on the server (a `provider-info` call populates them), so VOD sync must treat missing detail as
   "not fetched yet"; `effective_stream_profile_id` is null for the server default, so the effective profile is resolved at sync from
   `stream_settings.default_stream_profile`.
-- Programme ids are integers for XMLTV-sourced guides locally but must stay string-tolerant (dummy EPG ids).
+- Program ids are integers for XMLTV-sourced guides locally but must stay string-tolerant (dummy EPG ids).

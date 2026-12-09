@@ -4,7 +4,7 @@ Implements PLAN §8.5. Tokens and component styling live in `apps/ui/src/theme.t
 `apps/ui/src/styles/Button.module.css` and `apps/ui/src/styles/global.css`. Visual reference (open in a
 browser): `docs/design/reference/`:
 - `design-language-v1.html`: foundations (type, spacing, radius, density, motion, guide block states)
-- `design-language-v2.html`: colour detail, approved text pairs, buttons, uniformity rules
+- `design-language-v2.html`: color detail, approved text pairs, buttons, uniformity rules
 - `screens.html`: 12 screens at 1440×900 (home, channels, guide, player live/catch-up/error, add source,
   recordings, settings, 10-foot, multiview 2×2, multiview 1+3 + picker)
 
@@ -15,13 +15,13 @@ The reference uses synthetic channel names. Where this file and the reference di
 ---
 
 ## 1. Principles
-1. The content is the interface. Chrome recedes; logos, artwork and video supply colour (~92% neutral UI).
+1. The content is the interface. Chrome recedes; logos, artwork and video supply color (~92% neutral UI).
 2. One accent with one meaning: *focused, selected, or how far along*. Never decoration.
 3. Status hues are reserved: red = live / recording / destructive, green = success, amber = degraded.
 4. Elevation is a lighter surface, not a shadow.
 5. Focus is always visible. Every screen works with keyboard and remote alone.
 
-## 2. Colour
+## 2. Color
 
 ### Neutrals (`colors.dark`)
 | step | hex | token | role |
@@ -33,7 +33,7 @@ The reference uses synthetic channel names. Where this file and the reference di
 | – | #5F6873 | --dl-text-disabled | disabled, past-without-archive |
 | 4 | #2C323A | --dl-border | selected segment, hard dividers |
 | 5 | #20252B | --dl-surface-3 | active nav, menus, secondary button, logo plate |
-| 6 | #191D22 | --dl-surface-2 | inputs, programme blocks, segmented track |
+| 6 | #191D22 | --dl-surface-2 | inputs, program blocks, segmented track |
 | – | #121519 | --dl-surface-1 | rail, panels, cards |
 | 7 | #0C0E11 | --dl-surface-0 | app background, guide grid |
 | 8 | #08090B | --dl-letterbox | video letterbox |
@@ -45,11 +45,11 @@ The reference uses synthetic channel names. Where this file and the reference di
 catch-up, playing row, links) · `--dl-on-accent #120A33` (text on accent fill, never elsewhere) ·
 `--dl-accent-bar` (accent at 55%: info panel buffer graph bars only; a data mark, not a tint) ·
 `--dl-check-locked #5442B8` (a checked checkbox that cannot be unchecked: the main channel in the multiview drawer) ·
-`--dl-progress-track` (white 12%: multiview tile programme progress track).
+`--dl-progress-track` (white 12%: multiview tile program progress track).
 
 ### Third-party brand
 - Plex `--dl-plex` (`#E5A00D`): the Plex chevron mark on the player's open-in-Plex icon button (`IconPlex`). A
-  brand colour exception to the accent rules; used nowhere else.
+  brand color exception to the accent rules; used nowhere else.
 
 ### Status
 - Live `#F2495C`: dot, now line, REC dot. Text `#FF8B97` on 18% tint. Never solid red with white text.
@@ -64,6 +64,13 @@ catch-up, playing row, links) · `--dl-on-accent #120A33` (text on accent fill, 
 ### States and alpha
 - Interaction = white overlays on any surface: hover 6%, pressed 10%, focus = ring + 4%. Selected = surface-3.
 - Tokens added during M1 UI scaffold: `--dl-live-banner` (live 10%, error banners), `--dl-outline-badge` (white 18%, outline badges).
+- Program badge hues: `--dl-badge-new` (#38BDF8 sky, text #8AD8FB) for NEW and `--dl-badge-event` (#E879F9 fuchsia,
+  text #F3B5FB) for PREMIERE / FINALE / LAST CHANCE, each with a 14% tint. Not status colors: sky is kept clear of
+  the ok green, fuchsia of the live red and of Iris.
+- Guide genre hues `--dl-genre-*` (block stripe, washes at 6/10/18%, chip tint 14%): sports #4C8DF6 · movie #C77DEB ·
+  kids #B6D84C · news #8FA6C4 · documentary #B58863 · educational #3FC1D9 · reality #F07FA8 · music #F59A62 ·
+  scifi #6C7BDB · drama #5FA8A0 · comedy #E6D35C. The user may paint a genre with another genre's token, never a
+  free color. They are category colors, not status: never red, green, amber or Iris.
 - Hue tints at **6 / 10 / 14 / 18 % only**: wash (playing row, audio tile) / banner / badge + toggled
   icon / live badge. Glow 24% is for the focus halo only.
 - Approved text pairs with computed contrast ratios are listed in design-language-v2 §04. Use only those.
@@ -76,18 +83,18 @@ catch-up, playing row, links) · `--dl-on-accent #120A33` (text on accent fill, 
 - `--dl-art-hover` (ink 35%): the wash behind the play disc on a hovered or focused home continue card.
 - `--dl-player-scrim` / `--dl-player-top-scrim`: the player overlay's bottom and top scrims.
   `--dl-tile-scrim`: the guide mini player's control strip.
-- Programme art fallback (no picture): a radial + linear gradient tinted with the channel's logo palette
-  colour (`ProgrammeArt`). Never a grey box.
+- Program art fallback (no picture): a radial + linear gradient tinted with the channel's logo palette
+  color (`ProgrammeArt`). Never a gray box.
 
 ### Logo fallback
 Initials (first letter of the first two words) on `logoPalette[hash(channelId) % 8]`, text `--dl-text`.
-Real logos sit on a surface-3 plate. Never a grey box or a broken image.
+Real logos sit on a surface-3 plate. Never a gray box or a broken image.
 
 ## 3. Type
 Hanken Grotesk 400/500/600/700 (UI), Geist Mono 400/500 (diagnostics, keys, URLs). Bundled via
 `@fontsource`. `tabular-nums` on body.
 
-| use | size / weight | colour |
+| use | size / weight | color |
 |---|---|---|
 | Page title (h1) | 28 / 650, −1.5% | text |
 | Player title | 30 / 650 | on-video |
@@ -143,12 +150,19 @@ Sizes: xs 28 · sm 32 · **md 36 (default)** · lg 44 (on video, empty states) �
   not Mantine's Button directly.
 
 ## 7. Other components
-- **Badges** (20 px, 11/700 caps, radius 4): LIVE/REC = live tint + dot · CATCH-UP = accent tint +
-  IconHistory · NEW/HD/4K/RADIO/PREMIERE/FINALE = outline (hairline 18%) text-2 · INTERRUPTED (recording stopped early) = warn
-  tint 10% + warn text · content rating (`cert`, text as
-  broadcast, e.g. TV-14) = outline · DRM/REPEAT/REPLAY = surface-3, text-dim · LIKELY LIVE (sports: live inferred
-  from a guide without LIVE flags) = outline + live dot.
-- **Episode labels** (`lib/episode.ts`): `S2 E5`, and `S2 E5 · Episode title` wherever a programme, recording or
+- **Badges** (20 px, 11/700 caps, radius 4): color means a kind of airing; technical facts stay outline.
+  LIVE/REC = live tint + dot · CATCH-UP = accent tint + IconHistory · NEW = `--dl-badge-new` (sky) tint 14% +
+  `--dl-badge-new-text` · PREMIERE/FINALE/LAST CHANCE = `--dl-badge-event` (fuchsia) tint 14% + `--dl-badge-event-text` ·
+  HD/4K/RADIO = outline (hairline 18%) text-2 · INTERRUPTED (recording stopped early) = warn tint 10% + warn text ·
+  content rating (`cert`, text as broadcast, e.g. TV-14) = outline · DRM/REPEAT/REPLAY = surface-3, text-dim ·
+  LIKELY LIVE (sports: live inferred from a guide without LIVE flags) = outline + live dot. Program badge order
+  everywhere: LIVE (the broadcast's live-event flag) · NEW · PREMIERE · FINALE · LAST CHANCE · REPEAT (never beside
+  NEW). Settings → Guide can hide any of them (`lib/guidePrefs.ts`). Guide blocks use a span version of the same
+  tones (`.tag`), fit by width (1 badge from 140 px, 2 from 220, 3 from 300) and never show REPEAT.
+- **Genre chip** (`GenreChip`): a program's genre bucket in sentence case, 20 px, 11/700, radius 4, a 6 px dot
+  of the genre token, genre tint 14% and text mixed 55% genre / 45% text. It sits in the preview and details badge
+  rows and is the legend for the guide's colors.
+- **Episode labels** (`lib/episode.ts`): `S2 E5`, and `S2 E5 · Episode title` wherever a program, recording or
   episode is listed (guide block time line, preview, channel rows, channel drawer, search, recordings, home, player).
 - **Details modal** (`features/info`, one instance in the shell, opened via `store/info`): 880 px, radius 12,
   surface-1. Hero = episode still or backdrop under `--dl-scrim` (none: compact header with the channel logo
@@ -165,7 +179,7 @@ Sizes: xs 28 · sm 32 · **md 36 (default)** · lg 44 (on video, empty states) �
 - **Settings row**: label 15/600 + help 13 text-dim on the left, 260 px control on the right, hairline separators.
 - **Banners**: 40 px strip, tint 10% of the status hue, icon, one sentence, one text action. Never modal.
 - **Skeletons**: `#1A1E23` (`--dl-row-focus`) blocks in the real row grid; label after 300 ms.
-- **Errors (player)**: centred 56 px tinted icon circle, 24/650 title, one sentence, primary + "Copy diagnostics".
+- **Errors (player)**: centered 56 px tinted icon circle, 24/650 title, one sentence, primary + "Copy diagnostics".
 
 ## 8. Screens (see reference/screens.html)
 - **Title bar**: one frameless layout. Windows/Linux: `decorations: false`; the top 36 px of the content area is a
@@ -186,14 +200,14 @@ Sizes: xs 28 · sm 32 · **md 36 (default)** · lg 44 (on video, empty states) �
   watched* (148 px logo tiles).
 - **Sports match card** (time-first ticket, 84 px, surface-1): a 96 px time column on the left (on air:
   LIVE / LIKELY / REPLAY badge over the time left, or "On today" for event channels; upcoming: start
-  time 19/650 over the day), then the programme title 15/600 (subtitle after a dot in text-2, REPLAY
+  time 19/650 over the day), then the program title 15/600 (subtitle after a dot in text-2, REPLAY
   badge when an upcoming broadcast is a replay) over a meta line (small channel logo, followed team or
   series, session, channel). 2 px progress along the bottom while on air. When other channels carry
   the event, a +N default button on the right opens *Choose a stream* (each channel with its logo,
   "Listed in guide" / "Same event", quality badge); picking one plays it. On air plays; upcoming opens
   the details modal. Settings → Sports reuses the card in its preview, grouped On now / Later today /
   Tomorrow beside a 120 px label column, two across.
-- **Programme art** (`programme_art`): the guide's own `<icon>` first, then the server's programme details,
+- **Program art** (`programme_art`): the guide's own `<icon>` first, then the server's program details,
   then TMDB (backdrop before poster). The pick is cached per title in core; images in the image cache.
 - **Rail** 224 expanded / 68 collapsed / 96 10-foot. Same size on every route for a given density; it collapses only when the user toggles it. Order:
   Search ⌘K, Home, Guide, Channels, Movies, Series, Recordings, Command center · Settings · source status dot.
@@ -203,7 +217,7 @@ Sizes: xs 28 · sm 32 · **md 36 (default)** · lg 44 (on video, empty states) �
   "Recordings · Recording now" (or "· n recording now").
 - **Recordings**: 320 px show list (28/650 title + "n saved", filter input, *Coming up* entry, SHOWS caps label,
   rows of stacked channel marks · title · state line · live dot when recording · accent-tint new count) beside a
-  detail pane (max 1040). A show: 208 px hero (programme art under `--dl-hero-scrim`, else surface stripes;
+  detail pane (max 1040). A show: 208 px hero (program art under `--dl-hero-scrim`, else surface stripes;
   channels, 28/650 title, repeat icon + rule line, one primary: Watch live / Resume / Play latest, then Edit rule
   menu or Record series), *Episodes* (112×63 thumb with REC and 3 px progress, episode line + NEW/INTERRUPTED,
   channel · day · length · watched/left, Play/Resume/Play partial + delete with inline confirm; running ones get
@@ -211,7 +225,7 @@ Sizes: xs 28 · sm 32 · **md 36 (default)** · lg 44 (on video, empty states) �
   Selection is remembered for the session (`store/viewState`).
 - **Channels**: group sidebar 220 + virtualised rows (logo 72×36 · number · name + badges · now + 2 px
   progress · next · catch-up days + fav). Playing row: accent wash, accent-text name, speaker icon.
-- **Guide**: 288 px hero (programme art under `--dl-hero-scrim`): meta
+- **Guide**: 288 px hero (program art under `--dl-hero-scrim`): meta
   line, 48/800 title, episode line, one-line description, primary (Watch live / Play from start / More info)
   + info and favorite icon buttons. Recording lives in the details modal and the right-click menu, not the
   hero. While something plays, a 384×216 mini player sits top-right in the hero (the art is masked around it)
@@ -221,13 +235,18 @@ Sizes: xs 28 · sm 32 · **md 36 (default)** · lg 44 (on video, empty states) �
   menu, Now, channel filter, 3/6/12/24 h). 40 px sticky time header · 224 px sticky channel column · 84 px
   rows (title, description line when present, time) · red now line + time pill. Blocks: past+archive `--dl-guide-past` + history icon · past no archive
   dashed, disabled text · now `--dl-guide-now` + 10% fill + 2 px bar · future `--dl-guide-future` ·
-  scheduled red dot · focused = `--dl-guide-focus`, no ring.
+  scheduled red dot · focused = `--dl-guide-focus`, no ring. **Genre color** (Settings → Guide, on by default for
+  Sports, Movies, Kids, News): a 3 px stripe of `--dl-genre-<key>` on the block's leading edge in every state
+  (45% opacity when past), plus a wash of the same hue over the state surface: 10% future, now and hover, 6% past,
+  18% focused. The now fill and 2 px bar stay on top. Core picks one bucket per program from its guide
+  categories (`catalog/genre.rs`: longest whole-word alias per category, then bucket priority kids > sports > news
+  > documentary > movie > educational > reality > music > sci-fi > drama > comedy; user rules first).
 - **Player**: full-bleed video, top scrim + back pill top-left named after where the player was opened from
   (Guide, Home, Channels…; Back if unknown), bottom `--dl-player-scrim` with a 64 px logo tile, badge row,
   32/700 title with the episode on the same line, an Up next card (art, time, title) on the right for live,
   timeline, 44 px controls. One control bar for live, catch-up, VOD and recordings, a
   `minmax(0,1fr) auto minmax(0,1fr)` grid of three groups: left = mute + volume (slider hidden below 900 px),
-  subtitles/CC, audio; centre = transport, with play/pause (48 px Iris primary) dead centre whatever else is
+  subtitles/CC, audio; center = transport, with play/pause (48 px Iris primary) dead center whatever else is
   shown (start over, −10 s on its left; +10 s, go live on its right); right = stream, open in Plex, stream
   info, multiview, mini player, full screen. **Channel change**: ↑/PgUp next, ↓/PgDn previous (wrapping,
   `channel_neighbours`), tuned once presses settle (300 ms); a 300 px list (previous / current / next with
@@ -236,10 +255,10 @@ Sizes: xs 28 · sm 32 · **md 36 (default)** · lg 44 (on video, empty states) �
   its start, go live needs catch-up or live behind the edge, stream and multiview are live only, audio and
   subtitles/CC need tracks. The seek slot holds the channel timeline (live/catch-up) or a position bar (VOD/recording).
   Live and catch-up share one channel timeline: a 1 h window of wall-clock time sliding under a thumb
-  fixed at the centre, so there is always room to rewind. Gaps (0.25rem) only at EPG programme
+  fixed at the center, so there is always room to rewind. Gaps (0.25rem) only at EPG program
   boundaries; no guide data = no gaps. Layers: unplayable (before the buffer/archive, after the live edge)
   white 6% · rewindable white 18% · watched (oldest → thumb) accent · ahead to the live edge white 32% ·
-  2 px `--dl-live` tick at the live edge. Hovered segment grows ×1.75; tooltip = clock + programme title.
+  2 px `--dl-live` tick at the live edge. Hovered segment grows ×1.75; tooltip = clock + program title.
   Drag pans and seeks on release; click seeks. Left label playhead clock, right label `−m:ss` behind
   live. ←/→ ±10 s, Shift ±60 s, repeats gathered into one seek. Go live (live variant, `End`) whenever
   behind live. VOD/recordings keep the position bar: position (accent), buffered (white 32%), thumb + time
@@ -259,16 +278,16 @@ Sizes: xs 28 · sm 32 · **md 36 (default)** · lg 44 (on video, empty states) �
 ## 9. Multiview
 In 1.0 (PLAN §1.5, §4.11, D17).
 - Automatic layout: the grid follows the tiles on screen, in slot order, main player first. One tile fills
-  the view, two sit side by side, more reflow into a balanced grid with a short last row centred
+  the view, two sit side by side, more reflow into a balanced grid with a short last row centered
   (3 = 2+1, 5 = 3+2, 7 = 3+2+2, 9 = 3×3). No empty slots; removing a tile closes the gap. Counts with a
   second arrangement also offer "featured", one large tile plus the rest: 3–4 = side column, 5 = bottom
   strip, 6 and 8 = L border. Two tiles also offer "picture in picture": the first fills the view and the
   second floats bottom right over it (16:9, `max(15rem, 25%)` wide, 2×`xl` in from the right and 3×`xl` up from the bottom so it clears the
   bar, square corners, `lg`
   shadow); its native surface is raised above the main one, make main swaps them, and the main tile's
-  programme strip stops short of it. Max 4 tiles (9 if hardware allows). 4 px gaps on `--dl-multiview-canvas`.
+  program strip stops short of it. Max 4 tiles (9 if hardware allows). 4 px gaps on `--dl-multiview-canvas`.
   The canvas covers the whole view except the rects of tiles showing video (one SVG path with holes), so
-  gaps, centred short rows and loading tiles never show the desktop through the transparent window.
+  gaps, centered short rows and loading tiles never show the desktop through the transparent window.
 - One tile audible: AUDIO badge (glass pill, volume icon, accent text) next to the label pill. "Follow focus" on.
 - Active tile: **no ring, border or wash** in any state (rest, hover, keyboard focus, idle, TV). The tile
   marks itself with `data-active`, which the global focus ring does not match; only the audio badge shows it.
@@ -276,9 +295,9 @@ In 1.0 (PLAN §1.5, §4.11, D17).
   at the right an action group on `--dl-tile-btn` with a hairline-strong border (radius 10, 4 px padding) of
   xs (28 px) icon buttons: listen, make main, replace, watch full screen, remove (live text). All three show
   on hover or keyboard focus only. Double-click makes a tile main.
-- Programme strip at the bottom on `--dl-scrim`: title (13/600), "n min left" (12 dim), 2 px progress
+- Program strip at the bottom on `--dl-scrim`: title (13/600), "n min left" (12 dim), 2 px progress
   (`--dl-accent` on `--dl-progress-track`).
-- Idle: after `controlsIdleMs` without input the cursor hides and the programme strips fade (a hovered tile
+- Idle: after `controlsIdleMs` without input the cursor hides and the program strips fade (a hovered tile
   keeps its strip until then).
 - Stream budget: the bar shows "3 of 4 streams" under the wall name; the drawer footer shows budget dots and
   "1 more available" / "Stream limit reached".
@@ -287,7 +306,7 @@ In 1.0 (PLAN §1.5, §4.11, D17).
   border, `lg` shadow, over a `--dl-art-hover` backdrop that closes it. Head: title (15/650) + 12 px dim
   subtitle, sm close. Search (36 px on surface-0, border) and pill tabs Favorites / Recent / All (28 px,
   radius 14; selected on `--dl-border`; none selected while searching). Rows 52 px: bare logo 44×26,
-  number, name (14/500) and the programme on now (12 dim).
+  number, name (14/500) and the program on now (12 dim).
   Add (bar "Add channels", N, or the empty slot): an 18 px checkbox per row (accent when checked,
   `--dl-check-locked` + "Main" for the main channel); checking adds to the first free slot, unchecking
   removes; on-screen rows on `--dl-accent-wash`; unchecked rows dim (45%) when the budget is used. Stays open
@@ -297,7 +316,7 @@ In 1.0 (PLAN §1.5, §4.11, D17).
 - Tiles never show subtitles or captions (the tile profile sets `sid=no`); full screen to use them. Make main only swaps grid positions; no stream restarts.
 - Control bar, three columns. Left: subtle sm "Player" (back to the player; "Channels" when nothing
   plays; Esc), a hairline divider, wall name (14/600: "Multiview", My sports or the center's name) over
-  "n of N streams". Centre: layout segmented with icon + label, Featured / Grid / PiP, always all three;
+  "n of N streams". Center: layout segmented with icon + label, Featured / Grid / PiP, always all three;
   ones the tile count lacks are disabled with a tooltip saying why. A wall starts in Featured when its tile
   count has it (3–6, 8) and in Grid otherwise, and falls back the same way when the picked layout stops
   existing for the count. L cycles in the same order. Right: filled sm "Add channels" (N, the
@@ -317,7 +336,7 @@ In 1.0 (PLAN §1.5, §4.11, D17).
   The grid and the control bar sit to its left; the channel drawer covers it while open. R or the bar button hides it.
 - Rail head: title (md, 650) and a subtle xs "Rank" button. Sections On screen / Also live / Up next with
   12 px caps labels and a faint count.
-- Row: bare logo 48×24, title (sm, 600; the programme subtitle when there is one), meta line (xs, dim:
+- Row: bare logo 48×24, title (sm, 600; the program subtitle when there is one), meta line (xs, dim:
   team or series · session · time), live / likely live / replay badge, a 2 px progress line while on air.
   Row actions (sm icon buttons) appear on hover or keyboard focus over the badge. A pinned tile shows a 14 px
   pin. The wall's focused tile is marked with a 2 px accent bar at the row's left (not a ring).
@@ -357,14 +376,14 @@ stack traces in the UI; those go to diagnostics. All copy through `t()`.
 ## 11. Uniformity rules (PR checklist)
 | # | rule | enforced by |
 |---|---|---|
-| 1 | No raw colours in components: tokens or Mantine colour keys only. Hex only in theme.ts. | stylelint `color-no-hex` (except theme.ts), ESLint `no-restricted-syntax` on `#` literals in style props |
+| 1 | No raw colors in components: tokens or Mantine color keys only. Hex only in theme.ts. | stylelint `color-no-hex` (except theme.ts), ESLint `no-restricted-syntax` on `#` literals in style props |
 | 2 | No raw spacing, radius or font sizes: Mantine scale keys or `theme.other` constants. | stylelint `declaration-property-unit-allowed-list` |
 | 3 | One primary button per view. | review |
 | 4 | Five button sizes only; tv comes from the density context. | `<DLButton>` size enum |
 | 5 | Every interactive element has rest, hover, pressed, focus-visible, disabled (+ loading if async). | Storybook story per component showing the state row |
 | 6 | Focus = shared ring tokens. No `outline: none` without the ring. | stylelint + review |
 | 7 | Accent = focused / selected / progress only. | review |
-| 8 | Red, green, amber = status only. | review |
+| 8 | Red, green, amber = status only. Badge hues (`--dl-badge-*`) and genre hues (`--dl-genre-*`) are their own tokens, not status. | review |
 | 9 | Hue tints at 6 / 10 / 14 / 18 % only (tokens). | token lint |
 | 10 | Elevation = lighter surface; shadows only on floating layers. | review |
 | 11 | Tabular numerals everywhere (body). | global.css |
@@ -407,7 +426,7 @@ The phone page (`remote.html`) is its own small app on the same theme and tokens
 - **Header:** computer name, "Connected · {view}" with a green dot (amber while reconnecting), and
   Disconnect. Below it, a segmented control (Player · Multiview · Command center) that follows what the
   computer shows; tapping a segment only changes what the phone shows.
-- **Player:** programme art card with a state pill, badges, title, episode and next line, the timeline
+- **Player:** program art card with a state pill, badges, title, episode and next line, the timeline
   (tap to seek when seekable), a five-slot transport (start over, −10, play/pause in Iris, +10, LIVE),
   CH and volume rockers around Guide and Channel number, rows for subtitles, audio and stream, and
   action tiles (Info, Multiview, Streams on live channels, Full screen). Controls appear only when they work on
