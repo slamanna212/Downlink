@@ -72,6 +72,7 @@ function WallMap({ wall }: { wall: WallState }) {
           <WallTile
             key={tile.slot}
             tile={tile}
+            position={i}
             focused={tile.slot === wall.focused}
             audible={tile.slot === wall.audible}
             floating={a?.floating ?? false}
@@ -86,8 +87,8 @@ function WallMap({ wall }: { wall: WallState }) {
   );
 }
 
-function WallTile(props: { tile: MultiviewTile; focused: boolean; audible: boolean; floating: boolean; style?: React.CSSProperties; programmeId: string | null; title: string | null; pct: number | null }) {
-  const { tile, focused, audible, floating, style, programmeId, title, pct } = props;
+function WallTile(props: { tile: MultiviewTile; position: number; focused: boolean; audible: boolean; floating: boolean; style?: React.CSSProperties; programmeId: string | null; title: string | null; pct: number | null }) {
+  const { tile, position, focused, audible, floating, style, programmeId, title, pct } = props;
   const { data: ch } = useChannel(tile.channelId);
   return (
     <button
@@ -97,7 +98,7 @@ function WallTile(props: { tile: MultiviewTile; focused: boolean; audible: boole
       data-focused={focused || undefined}
       data-floating={floating || undefined}
       aria-pressed={focused}
-      aria-label={t('multiview.tileLabel', { n: tile.slot + 1, name: ch?.name ?? '' })}
+      aria-label={t('multiview.tileLabel', { n: position + 1, name: ch?.name ?? '' })}
       onClick={() => send({ kind: 'wall', op: { op: 'focus', slot: tile.slot } })}
     >
       <ProgrammeArt programmeId={programmeId} channelId={tile.channelId} className={classes.tileArt} />
@@ -131,13 +132,16 @@ function FocusCard({ wall }: { wall: WallState }) {
   if (!tile) return null;
   const p = nowOf(tile.channelId);
   const slot = tile.slot;
-  const main = slot === 0;
+  // "Make main" only reorders the wall, so the main tile is the first in order, not slot 0. Slot 0
+  // (the main player's stream) still can't be removed, wherever it sits.
+  const position = wall.order.indexOf(slot);
+  const main = position <= 0;
   return (
     <div className={classes.card}>
       <div className={classes.selRow}>
         <span className={classes.selLogo}>{ch && <ChannelLogo channelId={ch.id} name={ch.name} src={ch.logo} size={[44, 44]} />}</span>
         <span className={classes.selText}>
-          <span className={classes.label}>{main ? t('remote.wall.mainSlot') : t('remote.wall.slot', { n: slot + 1 })}</span>
+          <span className={classes.label}>{main ? t('remote.wall.mainSlot') : t('remote.wall.slot', { n: position + 1 })}</span>
           <span className={`${classes.listLabel} ${classes.ellipsis}`}>{channelLine(ch)}</span>
           {p && <span className={`${classes.muted} ${classes.ellipsis}`}>{[p.title, formatRange(p.startUtc, p.endUtc)].filter(Boolean).join(' · ')}</span>}
         </span>
@@ -147,7 +151,7 @@ function FocusCard({ wall }: { wall: WallState }) {
         {!main && <ActionTile className={classes.tileAction} icon={IconArrowBigUpLine} label={t('remote.wall.makeMain')} onClick={() => send({ kind: 'wall', op: { op: 'makeMain', slot } })} />}
         <ActionTile className={classes.tileAction} icon={IconMaximize} label={t('remote.wall.fullScreen')} onClick={() => send({ kind: 'wall', op: { op: 'fullScreen', slot } })} />
         <ActionTile className={classes.tileAction} icon={IconReplace} label={t('remote.wall.replace')} onClick={() => openPicker({ mode: 'replace', slot })} />
-        {!main && <ActionTile className={classes.tileAction} icon={IconX} label={t('remote.wall.remove')} danger onClick={() => send({ kind: 'wall', op: { op: 'remove', slot } })} />}
+        {slot !== 0 && <ActionTile className={classes.tileAction} icon={IconX} label={t('remote.wall.remove')} danger onClick={() => send({ kind: 'wall', op: { op: 'remove', slot } })} />}
       </div>
     </div>
   );
