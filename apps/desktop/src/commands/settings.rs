@@ -28,6 +28,9 @@ pub async fn apply(state: &AppState, settings: &Value) {
     if let Some(p) = state.player().await {
         p.set_preferences(preferences_from_settings(settings));
     }
+    state
+        .presence
+        .configure(crate::discord::Prefs::from_settings(settings));
     state.log().await.set_debug(
         settings
             .get("debugLogging")

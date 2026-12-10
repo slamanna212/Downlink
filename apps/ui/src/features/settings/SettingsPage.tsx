@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Modal, NavLink, PasswordInput, SegmentedControl, Select, Slider, Switch, Text } from '@mantine/core';
-import { IconDeviceMobile, IconInfoSquareRounded, IconLayoutGrid, IconPalette, IconPlayerPlay, IconPlugConnected, IconRefresh, IconServer2, IconStethoscope, IconTrophy } from '@tabler/icons-react';
+import { IconBrandDiscord, IconDeviceMobile, IconInfoSquareRounded, IconLayoutGrid, IconPalette, IconPlayerPlay, IconPlugConnected, IconRefresh, IconServer2, IconStethoscope, IconTrophy } from '@tabler/icons-react';
 import { invoke, toAppError } from '../../api/ipc';
 import { useMediaServerStatus, useSettings, useSources, useUpdateStatus, useUpdateWaiting } from '../../api/queries';
 import type { AudioOutput, Deinterlace, DensitySetting, HdrOutput, HwdecSetting, PlexPin, Source, UpdateChannel } from '../../api/types';
@@ -19,6 +19,7 @@ import { Section } from './Section';
 import { SportsSection } from './SportsSection';
 import { GuideSection } from './GuideSection';
 import { RemoteSection } from './RemoteSection';
+import { DiscordSection } from './DiscordSection';
 import { copyDiagnostics, prefetchDiagnostics } from '../diagnostics/copyDiagnostics';
 import { notifyError } from '../../components/Notify/notify';
 import classes from './Settings.module.css';
@@ -30,6 +31,7 @@ const SECTIONS: { id: string; label: MessageKey; icon: TablerIcon }[] = [
   { id: 'metadata', label: 'settings.metadata', icon: IconInfoSquareRounded },
   { id: 'mediaserver', label: 'settings.mediaServer', icon: IconServer2 },
   { id: 'remote', label: 'settings.remote', icon: IconDeviceMobile },
+  { id: 'discord', label: 'settings.discord', icon: IconBrandDiscord },
   { id: 'guide', label: 'settings.guide', icon: IconLayoutGrid },
   { id: 'appearance', label: 'settings.appearance', icon: IconPalette },
   { id: 'updates', label: 'settings.updates', icon: IconRefresh },
@@ -759,6 +761,7 @@ export function SettingsPage() {
           {section === 'metadata' && <MetadataSection />}
           {section === 'mediaserver' && <MediaServerSection />}
           {section === 'remote' && <RemoteSection />}
+          {section === 'discord' && <DiscordSection />}
           {section === 'guide' && <GuideSection />}
           {section === 'appearance' && <AppearanceSection />}
           {section === 'updates' && <UpdatesSection />}

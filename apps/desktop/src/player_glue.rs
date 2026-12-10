@@ -66,6 +66,7 @@ pub struct Playback {
     app: AppHandle,
     player: Arc<Player>,
     active: Arc<Mutex<Active>>,
+    extras: Arc<Extras>,
     /// Multiview tiles (PLAN §4.11); set once at boot.
     pub multiview: OnceLock<Arc<crate::multiview::Multiview>>,
 }
@@ -160,14 +161,34 @@ fn player_err(e: downlink_player::PlayerError) -> AppError {
 }
 
 /// What `Player::new` needs for its sink; created before the `Player` exists.
-/// OS integrations driven by player state: screen-awake inhibitor and the media session.
-#[derive(Default)]
+/// OS integrations driven by player state: screen-awake inhibitor, the media session and
+/// Discord Rich Presence.
 pub struct Extras {
     pub inhibitor: PlaybackInhibitor,
     pub media: OnceLock<MediaSession>,
     /// Set once the player exists; the failover loop needs it from the event sink.
     pub player: OnceLock<Arc<Player>>,
     last_title: Mutex<String>,
+    /// Discord Rich Presence and the nudge that makes the presence driver look again.
+    pub presence: Arc<crate::discord::Presence>,
+    presence_wake: tokio::sync::Notify,
+}
+
+impl Extras {
+    fn new(presence: Arc<crate::discord::Presence>) -> Self {
+        Self {
+            inhibitor: PlaybackInhibitor::default(),
+            media: OnceLock::new(),
+            player: OnceLock::new(),
+            last_title: Mutex::default(),
+            presence,
+            presence_wake: tokio::sync::Notify::new(),
+        }
+    }
+
+    fn wake_presence(&self) {
+        self.presence_wake.notify_one();
+    }
 }
 
 #[derive(Clone)]
@@ -179,12 +200,16 @@ pub struct SinkContext {
 }
 
 impl SinkContext {
-    pub fn new(app: AppHandle, service: Arc<Service>) -> Self {
+    pub fn new(
+        app: AppHandle,
+        service: Arc<Service>,
+        presence: Arc<crate::discord::Presence>,
+    ) -> Self {
         Self {
             active: Arc::new(Mutex::new(Active::default())),
             app,
             service,
-            extras: Arc::new(Extras::default()),
+            extras: Arc::new(Extras::new(presence)),
         }
     }
 
@@ -318,6 +343,7 @@ impl SinkContext {
                     if snap.state != a.last_phase {
                         a.last_phase = snap.state;
                         a.info.transitioned_at = now_ms();
+                        ctx.extras.wake_presence();
                     }
                     let title = a
                         .info
@@ -421,6 +447,7 @@ impl Playback {
             app: ctx.app.clone(),
             player,
             active: ctx.active.clone(),
+            extras: ctx.extras.clone(),
             multiview: OnceLock::new(),
         })
     }
@@ -521,6 +548,7 @@ impl Playback {
         let generation = a.generation;
         drop(a);
         self.player.begin_resolving();
+        self.extras.wake_presence();
         generation
     }
 
@@ -596,6 +624,7 @@ impl Playback {
             .and_then(|v| v.into_iter().next())
             .and_then(|nn| nn.now);
         lock(&self.active).info.programme = programme;
+        self.extras.wake_presence();
         if let Ok((i, c)) = self.service.live_source_position(channel_id).await {
             let mut a = lock(&self.active);
             a.source_index = u32::try_from(i).unwrap_or(0);
@@ -906,6 +935,7 @@ impl Playback {
             a.media = Some(media);
             a.generation
         };
+        self.extras.wake_presence();
         let mut req = self.to_request(plan, mode, false);
         req.start_secs = start_secs;
         // The UI asks "keep watching or start over" for a recording with a saved position; hold playback
@@ -1067,4 +1097,215 @@ impl Playback {
     pub fn command(&self, c: PlayerCommand) -> Result<(), AppError> {
         self.player.command(c).map_err(player_err)
     }
+
+    /// Discord presence driver: looks again on every phase change and new play (nudged), and
+    /// every [`PRESENCE_TICK`] so a live programme change or a seek shows. Lookups are SQLite,
+    /// plus a cached TMDB artwork lookup; nothing here touches a stream (rule 4).
+    pub fn spawn_presence(self: &Arc<Self>) {
+        let me = Arc::downgrade(self);
+        let extras = self.extras.clone();
+        tauri::async_runtime::spawn(async move {
+            let mut cache = PresenceCache::default();
+            loop {
+                let Some(pb) = me.upgrade() else { break };
+                pb.publish_presence(&mut cache).await;
+                drop(pb);
+                tokio::select! {
+                    () = extras.presence_wake.notified() => {}
+                    () = tokio::time::sleep(PRESENCE_TICK) => {}
+                }
+                // Let a zap's burst of state changes settle into one look.
+                tokio::time::sleep(Duration::from_millis(300)).await;
+            }
+        });
+    }
+
+    async fn publish_presence(&self, cache: &mut PresenceCache) {
+        use crate::discord::{Kind, Status, Watching};
+        let presence = &self.extras.presence;
+        let (generation, info) = {
+            let a = lock(&self.active);
+            (a.generation, a.info.clone())
+        };
+        let snap = self.player.snapshot();
+        let on = matches!(
+            snap.state,
+            Some(
+                SessionState::Resolving
+                    | SessionState::Connecting
+                    | SessionState::Buffering
+                    | SessionState::Playing
+                    | SessionState::Paused
+            )
+        );
+        let Some(mode) = info.mode.filter(|_| on) else {
+            presence.set(Some(Status::Browsing));
+            return;
+        };
+        let key = (generation, info.channel_id, info.media_id);
+        if cache.key != Some(key) {
+            *cache = PresenceCache {
+                key: Some(key),
+                meta: self.presence_meta(mode, &info).await,
+                ..PresenceCache::default()
+            };
+        }
+        let now = now_ms();
+        let pos_ms = snap
+            .position_secs
+            .filter(|p| p.is_finite() && *p >= 0.0)
+            .map(|p| (p * 1000.0) as i64);
+        let programme = match mode {
+            PlayMode::Live => self.live_programme(&info, cache, now / 1000).await,
+            _ => info.programme.clone(),
+        };
+        let meta = cache.meta.clone().unwrap_or_default();
+        let paused = snap.state == Some(SessionState::Paused);
+        let kind = match mode {
+            PlayMode::Live => Kind::Live,
+            PlayMode::Catchup => Kind::Catchup,
+            PlayMode::Vod if meta.is_episode => Kind::Episode,
+            PlayMode::Vod => Kind::Movie,
+            PlayMode::Recording => Kind::Recording,
+        };
+        let (start_ms, end_ms) = match mode {
+            PlayMode::Live => programme.as_ref().map_or((None, None), |p| {
+                (Some(p.start_utc * 1000), Some(p.end_utc * 1000))
+            }),
+            PlayMode::Catchup => {
+                let start = pos_ms.map(|p| now - p);
+                let len = programme.as_ref().map(|p| (p.end_utc - p.start_utc) * 1000);
+                (start, start.zip(len).map(|(s, l)| s + l))
+            }
+            PlayMode::Vod | PlayMode::Recording => {
+                let start = pos_ms.map(|p| now - p);
+                let len = snap
+                    .duration_secs
+                    .filter(|d| d.is_finite() && *d > 0.0)
+                    .map(|d| (d * 1000.0) as i64);
+                (start, start.zip(len).map(|(s, l)| s + l))
+            }
+        };
+        let (title, subtitle) = match mode {
+            PlayMode::Live | PlayMode::Catchup => (
+                meta.title.clone(),
+                programme.as_ref().and_then(programme_label),
+            ),
+            PlayMode::Vod => (
+                meta.title.clone().or_else(|| info.title.clone()),
+                meta.episode.clone(),
+            ),
+            PlayMode::Recording => (meta.title.clone().or_else(|| info.title.clone()), None),
+        };
+        let art_key = match (mode, &programme) {
+            (PlayMode::Live | PlayMode::Catchup, Some(p)) => {
+                info.channel_id.map(|c| (c, p.start_utc))
+            }
+            _ => None,
+        };
+        let watching = |art: Option<String>| {
+            Status::Watching(Watching {
+                kind,
+                title: title.clone(),
+                subtitle: subtitle.clone(),
+                art,
+                adult: meta.adult,
+                paused,
+                start_ms,
+                end_ms,
+            })
+        };
+        match art_key {
+            // A programme's artwork may need a TMDB round trip: show the text first.
+            Some(k) if cache.art_key != Some(k) => {
+                presence.set(Some(watching(None)));
+                cache.art = self.service.presence_programme_art(k.0, k.1).await;
+                cache.art_key = Some(k);
+                if lock(&self.active).generation == generation {
+                    presence.set(Some(watching(cache.art.clone())));
+                }
+            }
+            Some(_) => presence.set(Some(watching(cache.art.clone()))),
+            None => presence.set(Some(watching(meta.art.clone()))),
+        }
+    }
+
+    async fn presence_meta(
+        &self,
+        mode: PlayMode,
+        info: &SessionInfo,
+    ) -> Option<downlink_core::service::PresenceMeta> {
+        let r = match mode {
+            PlayMode::Live | PlayMode::Catchup => {
+                self.service.presence_channel(info.channel_id?).await
+            }
+            PlayMode::Vod => self.service.presence_vod(info.media_id?).await,
+            PlayMode::Recording => self.service.presence_recording(info.media_id?).await,
+        };
+        r.inspect_err(|e| tracing::debug!("presence lookup failed: {}", e.message))
+            .ok()
+            .flatten()
+    }
+
+    /// The programme airing now on a live channel: the one the play started with, then a fresh
+    /// guide lookup once it has ended (at most once a minute while the guide has nothing).
+    async fn live_programme(
+        &self,
+        info: &SessionInfo,
+        cache: &mut PresenceCache,
+        now: i64,
+    ) -> Option<ProgrammeDto> {
+        let airing = |p: &&ProgrammeDto| p.start_utc <= now && now < p.end_utc;
+        if let Some(p) = cache.live.as_ref().filter(airing) {
+            return Some(p.clone());
+        }
+        if let Some(p) = info.programme.as_ref().filter(airing) {
+            return Some(p.clone());
+        }
+        let channel = info.channel_id?;
+        if cache.live_checked.is_some_and(|t| now - t < 60) {
+            return None;
+        }
+        cache.live_checked = Some(now);
+        cache.live = self
+            .service
+            .get_now_next(&[channel])
+            .await
+            .ok()
+            .and_then(|v| v.into_iter().next())
+            .and_then(|nn| nn.now);
+        cache.live.clone()
+    }
+}
+
+const PRESENCE_TICK: Duration = Duration::from_secs(15);
+
+/// What the presence driver looked up for the current playback.
+#[derive(Default)]
+struct PresenceCache {
+    /// Generation, channel and media id the lookups are for.
+    key: Option<(u64, Option<i64>, Option<i64>)>,
+    meta: Option<downlink_core::service::PresenceMeta>,
+    /// Programme artwork, for this channel and programme start.
+    art_key: Option<(i64, i64)>,
+    art: Option<String>,
+    /// Live: the programme that followed the one the play started with.
+    live: Option<ProgrammeDto>,
+    live_checked: Option<i64>,
+}
+
+/// `Evening News · S2E5 · The Tide`: title, episode numbers, subtitle (whichever exist).
+fn programme_label(p: &ProgrammeDto) -> Option<String> {
+    let num = match (p.season, p.episode) {
+        (Some(s), Some(e)) => Some(format!("S{s}E{e}")),
+        (None, Some(e)) => Some(format!("E{e}")),
+        _ => None,
+    };
+    let parts: Vec<String> = [p.title.clone(), num, p.subtitle.clone()]
+        .into_iter()
+        .flatten()
+        .map(|s| s.trim().to_owned())
+        .filter(|s| !s.is_empty())
+        .collect();
+    (!parts.is_empty()).then(|| parts.join(" · "))
 }

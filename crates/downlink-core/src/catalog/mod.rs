@@ -9,7 +9,7 @@ use sqlx::FromRow;
 
 use crate::error::Result;
 use crate::source::{SourceChannel, UserLevel};
-use crate::store::{ChannelRow, ProgrammeRow, Store};
+use crate::store::{ChannelRow, ProgrammeRow, Store, VodRow};
 
 pub use play::resolve_play_plan;
 
@@ -55,24 +55,53 @@ pub fn visible_count(channels: &[SourceChannel]) -> i64 {
 /// categories). Classification lives here with the filtering; sync calls it. Only sets flags,
 /// never clears ones the source provided.
 pub fn classify(c: &mut SourceChannel, group_name: Option<&str>) {
-    let words = |s: &str| -> Vec<String> {
-        s.to_lowercase()
-            .split(|ch: char| !(ch.is_alphanumeric() || ch == '+'))
-            .filter(|w| !w.is_empty())
-            .map(str::to_owned)
-            .collect()
-    };
     let g = group_name.map(words).unwrap_or_default();
     let n = words(&c.name);
-    if g.iter()
-        .any(|w| matches!(w.as_str(), "adult" | "adults" | "xxx" | "18+" | "porn"))
-        || n.iter().any(|w| w == "xxx")
-    {
+    if g.iter().any(|w| adult_word(w)) || n.iter().any(|w| w == "xxx") {
         c.is_adult = true;
     }
     if g.iter().any(|w| matches!(w.as_str(), "radio" | "radios")) {
         c.is_radio = true;
     }
+}
+
+fn words(s: &str) -> Vec<String> {
+    s.to_lowercase()
+        .split(|ch: char| !(ch.is_alphanumeric() || ch == '+'))
+        .filter(|w| !w.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
+fn adult_word(w: &str) -> bool {
+    matches!(w, "adult" | "adults" | "xxx" | "18+" | "porn")
+}
+
+/// Whether a stored channel is adult content (flagged by the source or by [`classify`]).
+pub fn channel_is_adult(c: &ChannelRow) -> bool {
+    c.is_adult
+}
+
+/// Whether a VOD title is adult content. VOD rows carry no flag, so this uses the words
+/// [`classify`] applies to channel groups, on the title's category and genre (an episode is
+/// judged by its series).
+pub async fn vod_is_adult(store: &Store, row: &VodRow, series: Option<&VodRow>) -> Result<bool> {
+    let show = series.unwrap_or(row);
+    if words(&show.name).iter().any(|w| w == "xxx")
+        || show
+            .genre
+            .as_deref()
+            .is_some_and(|g| words(g).iter().any(|w| adult_word(w)))
+    {
+        return Ok(true);
+    }
+    let Some(cat) = show.category_ext.as_deref() else {
+        return Ok(false);
+    };
+    let name = store
+        .vod_category_name(show.source_id, &show.kind, cat)
+        .await?;
+    Ok(name.is_some_and(|n| words(&n).iter().any(|w| adult_word(w))))
 }
 
 /// What the user has chosen to see.

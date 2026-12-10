@@ -74,6 +74,8 @@ pub struct AppState {
     pub engine: Slot<Engine>,
     pub updater: Arc<UpdaterState>,
     pub data_dir: PathBuf,
+    /// Discord Rich Presence; idle until the settings turn it on.
+    pub presence: Arc<crate::discord::Presence>,
 }
 
 impl AppState {
@@ -83,6 +85,7 @@ impl AppState {
             engine: Slot::default(),
             updater,
             data_dir,
+            presence: Arc::new(crate::discord::Presence::new()),
         }
     }
 

@@ -159,7 +159,10 @@ pub async fn run(handle: AppHandle, version: String, data_dir: PathBuf, log_dir:
     }
 
     // ---- stage 2: engine, surface, shell integrations --------------------------------------
-    let sink_ctx = SinkContext::new(handle.clone(), service.clone());
+    st.presence
+        .configure(crate::discord::Prefs::from_settings(&settings));
+    st.presence.set(Some(crate::discord::Status::Browsing));
+    let sink_ctx = SinkContext::new(handle.clone(), service.clone(), st.presence.clone());
     let mut player = None;
     let mut playback = None;
     let mut surf = None;
@@ -232,6 +235,7 @@ pub async fn run(handle: AppHandle, version: String, data_dir: PathBuf, log_dir:
                         dispatch,
                         p.clone(),
                     ));
+                    pb.spawn_presence();
                     playback = Some(pb);
                     player = Some(p);
                 }

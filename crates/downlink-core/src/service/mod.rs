@@ -140,7 +140,7 @@ async fn file_sha256(path: PathBuf) -> Result<String> {
     .map_err(|_| AppError::local("Reading the guide was interrupted."))?
 }
 
-pub use details::{CrewDto, MediaDetailsDto, PersonDto, TmdbStatusDto};
+pub use details::{CrewDto, MediaDetailsDto, PersonDto, PresenceMeta, TmdbStatusDto};
 pub use logtail::LogTail;
 pub use media::{RecordingPlay, VodPlay};
 pub use mediaserver::{
@@ -1432,6 +1432,9 @@ impl Service {
             DEFAULT_AUTO_REFRESH_HOURS.into(),
         );
         m.insert(SET_REFRESH_DURING_PLAYBACK.into(), true.into());
+        m.insert("discordPresence".into(), true.into());
+        m.insert("discordPresenceHideDetails".into(), false.into());
+        m.insert("discordPresenceButton".into(), true.into());
         m
     }
 

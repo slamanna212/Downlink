@@ -191,6 +191,48 @@ fn movie_categories(cats: &[String]) -> bool {
 }
 
 /// Episode names that carry no information (`Episode 3`, the show's own name, `S01E03`).
+/// What the desktop's Discord presence may show about one title. Artwork is public TMDB only.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PresenceMeta {
+    /// The channel name, or the movie / series title.
+    pub title: Option<String>,
+    /// Series episodes: `S2E5 · Name`.
+    pub episode: Option<String>,
+    pub adult: bool,
+    /// `https://image.tmdb.org/...` only.
+    pub art: Option<String>,
+    pub is_episode: bool,
+}
+
+/// Poster first (square crops keep the subject), then the episode still, then the backdrop.
+fn public_found_art(f: &Found) -> Option<String> {
+    let t = f.title.as_ref();
+    [
+        t.and_then(|t| t.poster.as_deref()),
+        f.episode.as_ref().and_then(|e| e.still.as_deref()),
+        t.and_then(|t| t.backdrop.as_deref()),
+    ]
+    .into_iter()
+    .flatten()
+    .find_map(crate::tmdb::public_image)
+}
+
+/// `S2E5 · Name`, `S2E5`, or the episode's own name when it has no numbers.
+fn episode_label(row: &VodRow, show: &str) -> Option<String> {
+    let num = match (row.season, row.episode) {
+        (Some(s), Some(e)) => Some(format!("S{s}E{e}")),
+        (None, Some(e)) => Some(format!("E{e}")),
+        _ => None,
+    };
+    let name = Some(row.name.trim())
+        .filter(|n| !generic_episode_title(n, show))
+        .map(str::to_owned);
+    match (num, name) {
+        (Some(n), Some(t)) => Some(format!("{n} · {t}")),
+        (n, t) => n.or(t),
+    }
+}
+
 fn generic_episode_title(name: &str, show: &str) -> bool {
     let n = name.trim();
     if n.is_empty() || title_key(n) == title_key(show) {
@@ -639,6 +681,142 @@ impl Service {
         Ok(self
             .reg(ch.source_id, src.as_deref(), ImageSize::Detail)
             .await)
+    }
+
+    // ---- Discord presence --------------------------------------------------------------------
+
+    /// What a status line may say about a live or catch-up channel. No artwork: channel logos
+    /// come from the source.
+    pub async fn presence_channel(&self, channel_id: i64) -> Result<Option<PresenceMeta>> {
+        Ok(self.store.channel(channel_id).await?.map(|c| PresenceMeta {
+            title: Some(c.name.clone()),
+            adult: crate::catalog::channel_is_adult(&c),
+            ..PresenceMeta::default()
+        }))
+    }
+
+    /// Public artwork for a guide programme: TMDB only (the guide icon or the server's images
+    /// when they are TMDB URLs, else a TMDB lookup when a key is set). Source artwork can name
+    /// the user's server, so it is never returned. Cached per title under `tmdb:` so a new key
+    /// clears it.
+    pub async fn presence_programme_art(&self, channel_id: i64, start_utc: i64) -> Option<String> {
+        let p = self
+            .store
+            .programme_row(channel_id, start_utc)
+            .await
+            .ok()??;
+        if let Some(url) = p.icon.as_deref().and_then(crate::tmdb::public_image) {
+            return Some(url);
+        }
+        let ch = self.store.channel(channel_id).await.ok()??;
+        let title = p.title.clone().unwrap_or_else(|| ch.name.clone());
+        let key = format!(
+            "tmdb:pubart:part:{}:{}:{}:{}:{}",
+            ch.source_id,
+            p.ext_id.as_deref().unwrap_or_default(),
+            title_key(&title),
+            p.season.map(|n| n.to_string()).unwrap_or_default(),
+            p.episode.map(|n| n.to_string()).unwrap_or_default(),
+        );
+        let airing = Airing {
+            source_id: ch.source_id,
+            kind: "programme",
+            title,
+            subtitle: p.subtitle.clone(),
+            description: None,
+            season: p.season,
+            episode: p.episode,
+            flags: p.flags,
+            ext_id: p.ext_id.clone(),
+            runtime_mins: None,
+        };
+        self.cached(&key, ART_TTL, async {
+            let x = self
+                .programme_extra(airing.source_id, airing.ext_id.as_deref())
+                .await
+                .unwrap_or_default();
+            if let Some(url) = x.images.iter().find_map(|u| crate::tmdb::public_image(u)) {
+                return Ok(Some(url));
+            }
+            let found = self.tmdb_lookup(&airing_lookup(&airing, &x)).await;
+            Ok(public_found_art(&found))
+        })
+        .await
+        .ok()
+        .flatten()
+    }
+
+    /// What a status line may say about a movie or series episode: titles, the adult verdict
+    /// from `catalog/`, and public TMDB artwork only.
+    pub async fn presence_vod(&self, id: i64) -> Result<Option<PresenceMeta>> {
+        let Some(row) = self.store.vod_item(id).await? else {
+            return Ok(None);
+        };
+        let series = if row.kind == "episode" {
+            match row.parent_ext.as_deref() {
+                Some(p) => self.store.vod_by_ext(row.source_id, "series", p).await?,
+                None => None,
+            }
+        } else {
+            None
+        };
+        let show = series.as_ref().unwrap_or(&row);
+        let is_episode = row.kind == "episode";
+        let adult = crate::catalog::vod_is_adult(&self.store, &row, series.as_ref()).await?;
+        let episode = is_episode
+            .then(|| episode_label(&row, &show.name))
+            .flatten();
+        let own_art = [show.art_key.as_deref(), row.art_key.as_deref()]
+            .into_iter()
+            .flatten()
+            .find_map(crate::tmdb::public_image);
+        let art = match own_art {
+            Some(a) => Some(a),
+            None => {
+                let lookup = Lookup {
+                    hint: if is_episode { Hint::Tv } else { Hint::Movie },
+                    title: show.name.clone(),
+                    year: show.year,
+                    tmdb_id: show.tmdb_id.as_deref().and_then(|t| t.parse().ok()),
+                    imdb_id: show.imdb_id.clone(),
+                    season: is_episode.then_some(row.season).flatten(),
+                    episode: is_episode.then_some(row.episode).flatten(),
+                };
+                self.cached(&format!("tmdb:pubart:vod:{id}"), ART_TTL, async {
+                    Ok(public_found_art(&self.tmdb_lookup(&lookup).await))
+                })
+                .await
+                .ok()
+                .flatten()
+            }
+        };
+        Ok(Some(PresenceMeta {
+            title: Some(show.name.clone()),
+            episode,
+            adult,
+            art,
+            is_episode,
+        }))
+    }
+
+    /// What a status line may say about a recording: its title, and adult when its channel is.
+    pub async fn presence_recording(&self, id: i64) -> Result<Option<PresenceMeta>> {
+        let Some(r) = self.store.recording(id).await? else {
+            return Ok(None);
+        };
+        let adult = match r.channel_id {
+            Some(c) => self
+                .store
+                .channel(c)
+                .await?
+                .is_some_and(|c| crate::catalog::channel_is_adult(&c)),
+            None => false,
+        };
+        Ok(Some(PresenceMeta {
+            title: r.title.clone(),
+            adult,
+            ..PresenceMeta::default()
+        }))
     }
 
     /// Source artwork URL for an airing without a guide icon: server details, then TMDB.

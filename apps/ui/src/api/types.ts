@@ -344,6 +344,12 @@ export interface AppSettings {
   refreshDuringPlayback?: boolean;
   /** Guide badges and genre colours. */
   guide?: GuideSettings;
+  /** Discord Rich Presence (default on). */
+  discordPresence?: boolean;
+  /** Show only "Watching live TV" / "Watching a movie", no names or artwork (default off). */
+  discordPresenceHideDetails?: boolean;
+  /** "Get Downlink" link button on the presence (default on). */
+  discordPresenceButton?: boolean;
 }
 
 /** Graphics features the player can use on this machine. */

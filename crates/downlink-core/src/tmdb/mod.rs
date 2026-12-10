@@ -116,6 +116,21 @@ fn text(v: &Value, k: &str) -> Option<String> {
         .filter(|s| !s.is_empty())
 }
 
+/// `url` when it is plain public TMDB artwork (`https://image.tmdb.org/...`, no port, no
+/// credentials, no query), safe to hand to a third party such as Discord. Anything else, source
+/// artwork above all, can name the user's server and gives `None`.
+pub fn public_image(url: &str) -> Option<String> {
+    let u = Url::parse(url).ok()?;
+    let ok = u.scheme() == "https"
+        && u.host_str() == Some(IMAGE_HOST)
+        && u.port().is_none()
+        && u.username().is_empty()
+        && u.password().is_none()
+        && u.query().is_none()
+        && u.fragment().is_none();
+    ok.then(|| u.to_string())
+}
+
 fn image(path: Option<String>, size: &str) -> Option<String> {
     let p = path?;
     p.starts_with('/').then(|| format!("{IMAGE_BASE}{size}{p}"))

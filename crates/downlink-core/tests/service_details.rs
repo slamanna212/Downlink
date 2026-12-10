@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use downlink_core::auth::{MemorySecretStore, SecretStore, SecretString};
 use downlink_core::service::{MediaTargetArg, Service};
-use downlink_core::source::{VodExtra, VodItem, VodKind};
+use downlink_core::source::{VodCategoryInfo, VodExtra, VodItem, VodKind};
 use downlink_core::store::{ChannelUpsert, NewSource, ProgrammeRow, Store};
 use serde_json::Value;
 use wiremock::matchers::{method, path};
@@ -372,4 +372,106 @@ async fn programme_art_prefers_the_guide_icon_then_the_server_and_caches_the_pic
         None
     );
     let _ = w.source_id;
+}
+
+#[tokio::test]
+async fn presence_art_is_public_tmdb_only() {
+    let w = world().await;
+    // The server has a picture for this airing, but it lives on the user's server: never shared.
+    assert_eq!(
+        w.svc.presence_programme_art(w.channel_id, START).await,
+        None
+    );
+    // A guide icon that is TMDB artwork is shared as is; any other icon is not.
+    for (start, icon, want) in [
+        (
+            START + 3600,
+            "https://image.tmdb.org/t/p/w500/guide.jpg",
+            Some("https://image.tmdb.org/t/p/w500/guide.jpg"),
+        ),
+        (START + 7200, "https://img.example.test/late.jpg", None),
+    ] {
+        w.store
+            .upsert_programmes(&[ProgrammeRow {
+                channel_id: w.channel_id,
+                start_utc: start,
+                end_utc: start + 3600,
+                title: Some("Synthetic Late Show".into()),
+                icon: Some(icon.into()),
+                ..Default::default()
+            }])
+            .await
+            .unwrap();
+        assert_eq!(
+            w.svc
+                .presence_programme_art(w.channel_id, start)
+                .await
+                .as_deref(),
+            want
+        );
+    }
+    let ch = w.svc.presence_channel(w.channel_id).await.unwrap().unwrap();
+    assert_eq!(ch.title.as_deref(), Some("Synthetic Drama"));
+    assert!(!ch.adult);
+    assert_eq!(ch.art, None);
+}
+
+#[tokio::test]
+async fn presence_vod_uses_tmdb_art_and_flags_adult_categories() {
+    let w = world().await;
+    with_key(&w).await;
+    get(&w.tmdb, "/3/movie/501", fixture("tmdb/movie.json"), 1).await;
+    w.store
+        .replace_vod_categories(
+            w.source_id,
+            VodKind::Movie,
+            &[VodCategoryInfo {
+                ext_id: "c18".into(),
+                name: "Adult 18+".into(),
+                count: None,
+            }],
+        )
+        .await
+        .unwrap();
+    let rows = w
+        .store
+        .upsert_vod_items(
+            w.source_id,
+            &[
+                VodItem {
+                    kind: Some(VodKind::Movie),
+                    ext_id: "m1".into(),
+                    title: "The Paper Orchard".into(),
+                    tmdb_id: Some("501".into()),
+                    poster: Some("https://img.example.test/m1.jpg".into()),
+                    ..Default::default()
+                },
+                VodItem {
+                    kind: Some(VodKind::Movie),
+                    ext_id: "m2".into(),
+                    title: "Synthetic Night".into(),
+                    category_ext: Some("c18".into()),
+                    ..Default::default()
+                },
+            ],
+            1,
+        )
+        .await
+        .unwrap();
+    let m = w.svc.presence_vod(rows[0].id).await.unwrap().unwrap();
+    assert_eq!(m.title.as_deref(), Some("The Paper Orchard"));
+    assert!(!m.adult && !m.is_episode);
+    // The source poster names its server; TMDB's poster is public.
+    assert_eq!(
+        m.art.as_deref(),
+        Some("https://image.tmdb.org/t/p/w500/poster501.jpg")
+    );
+    let again = w.svc.presence_vod(rows[0].id).await.unwrap().unwrap();
+    assert_eq!(
+        again, m,
+        "answered from the cache (TMDB mock expects one call)"
+    );
+
+    let adult = w.svc.presence_vod(rows[1].id).await.unwrap().unwrap();
+    assert!(adult.adult);
 }

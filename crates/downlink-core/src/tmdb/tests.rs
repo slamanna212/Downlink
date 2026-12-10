@@ -219,3 +219,24 @@ fn bad_keys_are_refused_up_front() {
     assert!(TmdbClient::new(TMDB_API, SecretString::new("  "), "en-US").is_err());
     assert!(TmdbClient::new(TMDB_API, SecretString::new("a b"), "en-US").is_err());
 }
+
+#[test]
+fn public_image_accepts_only_plain_tmdb_artwork() {
+    assert_eq!(
+        public_image("https://image.tmdb.org/t/p/w500/abc.jpg").as_deref(),
+        Some("https://image.tmdb.org/t/p/w500/abc.jpg")
+    );
+    for bad in [
+        "http://image.tmdb.org/t/p/w500/abc.jpg",
+        "https://image.tmdb.org:8443/t/p/w500/abc.jpg",
+        "https://user:pw@image.tmdb.org/t/p/w500/abc.jpg",
+        "https://image.tmdb.org/t/p/w500/abc.jpg?token=x",
+        "https://image.tmdb.org.example.test/t/p/w500/abc.jpg",
+        "https://provider.example.test/images/abc.jpg",
+        "http://192.168.1.10:9191/api/channels/logos/1/cache/",
+        "dlimg://0123/detail",
+        "not a url",
+    ] {
+        assert_eq!(public_image(bad), None, "{bad}");
+    }
+}

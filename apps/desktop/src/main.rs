@@ -5,6 +5,7 @@ mod boot;
 mod bundle;
 mod commands;
 mod deeplink;
+mod discord;
 mod dto;
 #[cfg(feature = "e2e")]
 mod e2e;
@@ -307,6 +308,7 @@ fn main() {
                 if let Some(svc) = st.try_service() {
                     svc.stop_feed_poller();
                 }
+                st.presence.shutdown(std::time::Duration::from_millis(500));
                 st.updater.install_on_quit();
             }
         }),

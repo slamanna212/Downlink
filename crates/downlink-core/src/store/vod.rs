@@ -288,6 +288,23 @@ impl Store {
             .collect())
     }
 
+    /// The name of one cached VOD category.
+    pub async fn vod_category_name(
+        &self,
+        source_id: i64,
+        kind: &str,
+        ext_id: &str,
+    ) -> Result<Option<String>> {
+        Ok(sqlx::query_scalar(
+            "SELECT name FROM vod_category WHERE source_id = ? AND kind = ? AND ext_id = ?",
+        )
+        .bind(source_id)
+        .bind(kind)
+        .bind(ext_id)
+        .fetch_optional(&self.pool)
+        .await?)
+    }
+
     pub async fn vod_item(&self, id: i64) -> Result<Option<VodRow>> {
         Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
             "SELECT {VOD_COLS} FROM vod_item WHERE id = ?"

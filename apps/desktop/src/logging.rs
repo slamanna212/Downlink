@@ -121,9 +121,10 @@ fn filter(debug: bool) -> EnvFilter {
         return f;
     }
     EnvFilter::new(if debug {
-        "debug,hyper=info,reqwest=info,sqlx=warn,tao=warn,wry=warn"
+        "debug,hyper=info,reqwest=info,sqlx=warn,tao=warn,wry=warn,discord_rich_presence=error"
     } else {
-        "info,sqlx=warn"
+        // The Discord IPC crate warns on every connect attempt while Discord is closed.
+        "info,sqlx=warn,discord_rich_presence=error"
     })
 }
 
